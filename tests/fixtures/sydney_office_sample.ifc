@@ -1,0 +1,93 @@
+ISO-10303-21;
+HEADER;
+FILE_DESCRIPTION(('ViewDefinition [CoordinationView_V2.0]'),'2;1');
+FILE_NAME('sydney_office_sample.ifc','2026-12-01T09:00:00',('CarbonMatchAI'),('Sydney Demo'),'IfcOpenShell','TestModel','');
+FILE_SCHEMA(('IFC4'));
+ENDSEC;
+DATA;
+#1=IFCPROJECT('0x1Proj000000000000001',$,'Sydney Commercial Office Pilot',$,$,$,$,$,#2);
+#2=IFCUNITASSIGNMENT((#3,#4,#5));
+#3=IFCSIUNIT(*,.LENGTHUNIT.,$,.METRE.);
+#4=IFCSIUNIT(*,.AREAUNIT.,$,.SQUARE_METRE.);
+#5=IFCSIUNIT(*,.VOLUMEUNIT.,$,.CUBIC_METRE.);
+#6=IFCSITE('0x1Site000000000000001',$,'Sydney CBD Site',$,$,$,$,$,.ELEMENT.,$,$,$,$,$);
+#7=IFCBUILDING('0x1Bldg000000000000001',$,'Main Tower',$,$,$,$,$,.ELEMENT.,$,$,$);
+#8=IFCBUILDINGSTOREY('0x1Stry000000000000001',$,'Ground Floor',$,$,$,$,$,.ELEMENT.,0.0);
+#9=IFCBUILDINGSTOREY('0x1Stry000000000000002',$,'Level 1',$,$,$,$,$,.ELEMENT.,3.6);
+
+/* Wall with 4-layer MaterialLayerSetUsage (Brick, Insulation, Cavity, Plasterboard) */
+#10=IFCWALL('1WallExt00000000000001',$,'External Wall - Brick Veneer 263mm','Brick Veneer Wall',$,$,$,$,.STANDARD.);
+#11=IFCMATERIAL('Clay Brick');
+#12=IFCMATERIAL('Glasswool Insulation');
+#13=IFCMATERIAL('Air Cavity');
+#14=IFCMATERIAL('Plasterboard 13mm');
+#15=IFCMATERIALLAYER(#11,0.110,$);
+#16=IFCMATERIALLAYER(#12,0.090,$);
+#17=IFCMATERIALLAYER(#13,0.050,$);
+#18=IFCMATERIALLAYER(#14,0.013,$);
+#19=IFCMATERIALLAYERSET((#15,#16,#17,#18),'ExtBrickVeneer');
+#20=IFCMATERIALLAYERSETUSAGE(#19,.AXIS2.,.POSITIVE.,0.0);
+#21=IFCRELASSOCIATESMATERIAL('1RelMatWall00000000001',$,$,$,(#10),#20);
+#22=IFCQUANTITYVOLUME('NetVolume',$,$,26.3,$);
+#23=IFCQUANTITYAREA('NetArea',$,$,100.0,$);
+#24=IFCELEMENTQUANTITY('1QtoWall00000000000001',$,'Qto_WallBaseQuantities',$,$,(#22,#23));
+#25=IFCRELDEFINESBYPROPERTIES('1RelQtoWall00000000001',$,$,$,(#10),#24);
+
+/* Ground Slab - 32 MPa Concrete (Tier 1 Direct Match) */
+#30=IFCSLAB('2SlabGnd00000000000001',$,'Ground Slab - 32MPa Concrete','Concrete 32 MPa',$,$,$,$,.FLOOR.);
+#31=IFCMATERIAL('Concrete 32 MPa');
+#32=IFCRELASSOCIATESMATERIAL('2RelMatSlab00000000001',$,$,$,(#30),#31);
+#33=IFCQUANTITYVOLUME('NetVolume',$,$,45.0,$);
+#34=IFCQUANTITYAREA('NetArea',$,$,225.0,$);
+#35=IFCELEMENTQUANTITY('2QtoSlab00000000000001',$,'Qto_SlabBaseQuantities',$,$,(#33,#34));
+#36=IFCRELDEFINESBYPROPERTIES('2RelQtoSlab00000000001',$,$,$,(#30),#35);
+
+/* Structural Column - Missing Material (Triggers Interpretation Agent) */
+#40=IFCCOLUMN('3ColStl000000000000001',$,'C1 - Steel Column 250UC72.9','Structural Steel UB/UC',$,$,$,$,.COLUMN.);
+#41=IFCQUANTITYVOLUME('NetVolume',$,$,1.20,$);
+#42=IFCQUANTITYLENGTH('Length',$,$,12.0,$);
+#43=IFCELEMENTQUANTITY('3QtoCol000000000000001',$,'Qto_ColumnBaseQuantities',$,$,(#41,#42));
+#44=IFCRELDEFINESBYPROPERTIES('3RelQtoCol000000000001',$,$,$,(#40),#43);
+
+/* Structural Beam - 40 MPa Concrete (Expired EPD -> Tier 3 Analogue Estimation) */
+#50=IFCBEAM('4Beam40M00000000000001',$,'B1 - Post-Tensioned Beam 40 MPa','Concrete 40 MPa',$,$,$,$,.BEAM.);
+#51=IFCMATERIAL('Concrete 40 MPa');
+#52=IFCRELASSOCIATESMATERIAL('4RelMatBeam00000000001',$,$,$,(#50),#51);
+#53=IFCQUANTITYVOLUME('NetVolume',$,$,18.5,$);
+#54=IFCELEMENTQUANTITY('4QtoBeam00000000000001',$,'Qto_BeamBaseQuantities',$,$,(#53));
+#55=IFCRELDEFINESBYPROPERTIES('4RelQtoBeam00000000001',$,$,$,(#50),#54);
+
+/* Three Identical Timber Doors (Cache & Deduplication TC14) */
+#60=IFCDOOR('5Door00100000000000001',$,'D01 - Timber Solid Core Door','Timber Door 920x2100',$,$,$,$,2.1,0.92,.DOOR.);
+#61=IFCDOOR('5Door00200000000000002',$,'D01 - Timber Solid Core Door','Timber Door 920x2100',$,$,$,$,2.1,0.92,.DOOR.);
+#62=IFCDOOR('5Door00300000000000003',$,'D01 - Timber Solid Core Door','Timber Door 920x2100',$,$,$,$,2.1,0.92,.DOOR.);
+#63=IFCMATERIAL('Timber Door');
+#64=IFCRELASSOCIATESMATERIAL('5RelMatDoor00000000001',$,$,$,(#60,#61,#62),#63);
+#65=IFCQUANTITYCOUNT('Count',$,$,1.0,$);
+#66=IFCELEMENTQUANTITY('5QtoDoor00000000000001',$,'Qto_DoorBaseQuantities',$,$,(#65));
+#67=IFCRELDEFINESBYPROPERTIES('5RelQtoDoor00000000001',$,$,$,(#60,#61,#62),#66);
+
+/* Window with Generic Material "Default" (Flagged / Tier 4 Fallback) */
+#70=IFCWINDOW('6Win000100000000000001',$,'W01 - Glazed Curtain Window','Aluminium Window',$,$,$,$,2.4,1.8,.WINDOW.);
+#71=IFCMATERIAL('Default');
+#72=IFCRELASSOCIATESMATERIAL('6RelMatWin000000000001',$,$,$,(#70),#71);
+#73=IFCQUANTITYCOUNT('Count',$,$,4.0,$);
+#74=IFCQUANTITYAREA('Area',$,$,17.28,$);
+#75=IFCELEMENTQUANTITY('6QtoWin000000000000001',$,'Qto_WindowBaseQuantities',$,$,(#73,#74));
+#76=IFCRELDEFINESBYPROPERTIES('6RelQtoWin000000000001',$,$,$,(#70),#75);
+
+/* BuildingElementProxy - Always Flagged per Section 6.3 */
+#80=IFCBUILDINGELEMENTPROXY('7Proxy0100000000000001',$,'Custom Acoustic Baffle','Suspended Baffle',$,$,$,$,.NOTDEFINED.);
+#81=IFCQUANTITYAREA('NetArea',$,$,32.0,$);
+#82=IFCELEMENTQUANTITY('7QtoProxy0000000000001',$,'Qto_BuildingElementProxyBaseQuantities',$,$,(#81));
+#83=IFCRELDEFINESBYPROPERTIES('7RelQtoProxy00000000001',$,$,$,(#80),#82);
+
+/* Excluded Entities per Section 6.3 */
+#90=IFCSPACE('8Space0100000000000001',$,'Office Space 101',$,$,$,$,$,.ELEMENT.,.INTERNAL.,$);
+#91=IFCOPENINGELEMENT('8Open00100000000000001',$,'Wall Opening',$,$,$,$,$,.OPENING.);
+
+/* Spatial Containment */
+#100=IFCRELCONTAINEDINSPATIALSTRUCTURE('9RelSpatGnd00000000001',$,$,$,(#10,#30,#40,#60,#61,#62,#70),#8);
+#101=IFCRELCONTAINEDINSPATIALSTRUCTURE('9RelSpatL1000000000001',$,$,$,(#50,#80),#9);
+ENDSEC;
+END-ISO-10303-21;

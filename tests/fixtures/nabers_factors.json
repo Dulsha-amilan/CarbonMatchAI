@@ -1,0 +1,12 @@
+{
+  "concrete_32mpa": {"value": 310.0, "unit": "m3", "source": "NABERS Embodied Carbon v2025 Default"},
+  "concrete_40mpa": {"value": 385.0, "unit": "m3", "source": "NABERS Embodied Carbon v2025 Default"},
+  "clay_brick": {"value": 275.0, "unit": "t", "density_kg_m3": 1900.0, "source": "NABERS Embodied Carbon v2025 Default"},
+  "glasswool_insulation": {"value": 52.0, "unit": "m3", "source": "NABERS Embodied Carbon v2025 Default"},
+  "plasterboard": {"value": 5.6, "unit": "m2", "thickness_m": 0.013, "source": "NABERS Embodied Carbon v2025 Default"},
+  "structural_steel": {"value": 2650.0, "unit": "t", "density_kg_m3": 7850.0, "source": "NABERS Embodied Carbon v2025 Default"},
+  "timber_door": {"value": 65.0, "unit": "each", "source": "NABERS Embodied Carbon v2025 Default"},
+  "aluminium_window": {"value": 240.0, "unit": "each", "source": "NABERS Embodied Carbon v2025 Default"},
+  "generic_window": {"value": 240.0, "unit": "each", "source": "NABERS Embodied Carbon v2025 Default"},
+  "acoustic_baffle": {"value": 95.0, "unit": "m2", "source": "NABERS Embodied Carbon v2025 Default"}
+}

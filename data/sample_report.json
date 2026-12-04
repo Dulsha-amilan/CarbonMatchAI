@@ -1,0 +1,999 @@
+{
+  "assessment_id": "ASM-DA5583A6",
+  "model_hash": "68c118b03cf7ee7fcc25ef3e974a9a5b341e05162bf1815ab5cbd7715e8aef4e",
+  "file_name": "sydney_office_sample.ifc",
+  "schema_version": "IFC4",
+  "total_elements": 9,
+  "total_portions": 12,
+  "total_gwp_kgco2e": 47875.054,
+  "tier_counts": {
+    "1": 6,
+    "2": 2,
+    "3": 2,
+    "4": 2,
+    "unresolved": 0
+  },
+  "tier_gwp": {
+    "1": 25580.1,
+    "2": 345.6,
+    "3": 17949.354,
+    "4": 4000.0
+  },
+  "cache_stats": {
+    "hits": 2,
+    "misses": 11
+  },
+  "total_tokens_in": 11610,
+  "total_tokens_out": 1980,
+  "total_cost_usd": 0.040385,
+  "intake_steps": [
+    {
+      "order": 1,
+      "check": "File extension",
+      "status": "pass",
+      "detail": "Accepted format: .ifc"
+    },
+    {
+      "order": 2,
+      "check": "File size",
+      "status": "pass",
+      "detail": "5,416 bytes within limit"
+    },
+    {
+      "order": 3,
+      "check": "ISO-10303-21 header",
+      "status": "pass",
+      "detail": "STEP header and FILE_SCHEMA readable"
+    },
+    {
+      "order": 4,
+      "check": "Schema identifier",
+      "status": "pass",
+      "detail": "Supported schema: IFC4"
+    },
+    {
+      "order": 5,
+      "check": "IFC parser check",
+      "status": "pass",
+      "detail": "Model parsed cleanly"
+    },
+    {
+      "order": 6,
+      "check": "Project & Units",
+      "status": "pass",
+      "detail": "IfcProject and IfcUnitAssignment present"
+    },
+    {
+      "order": 7,
+      "check": "Spatial structure",
+      "status": "pass",
+      "detail": "Spatial hierarchy present"
+    },
+    {
+      "order": 8,
+      "check": "In-scope elements",
+      "status": "pass",
+      "detail": "In-scope building elements present"
+    }
+  ],
+  "intake_warnings": [],
+  "excluded_counts": {
+    "IFCSPACE": 1,
+    "IFCOPENINGELEMENT": 1
+  },
+  "failure_modes": {
+    "missing_material": 2,
+    "generic_material": 1,
+    "no_quantities": 0,
+    "proxy_element": 1,
+    "layer_zero_thickness": 0
+  },
+  "portions": [
+    {
+      "global_id": "1WallExt00000000000001",
+      "portion_index": 0,
+      "ifc_class": "IfcWall",
+      "name": "External Wall - Brick Veneer 263mm",
+      "container": "Ground Floor",
+      "declared_material": "Clay Brick",
+      "resolved_material": "clay_brick",
+      "material_basis": "layer_set",
+      "quantity_display": "11 m3 (net)",
+      "assigned_factor": {
+        "indicator": "GWP_total",
+        "value": 215.0,
+        "unit": "t",
+        "tier": 1,
+        "basis": {
+          "kind": "declared",
+          "epd_id": "EPD-AU-00201",
+          "source": "EPD Australasia",
+          "checks_passed": [
+            "pcr",
+            "unit",
+            "modules",
+            "validity"
+          ],
+          "conversion_note": "Converted 11 m3 to 20.9 t via density 1900.0 kg/m3",
+          "rationale": "Selected product_specific EPD 'Austral Bricks Clay Masonry Unit (Declared per tonne)'. 20.900000000000002."
+        },
+        "interval": null
+      },
+      "gwp_kgco2e": 4493.5,
+      "flagged": false,
+      "flag_reason": null,
+      "rejected_epds": [],
+      "cache_hit": false
+    },
+    {
+      "global_id": "1WallExt00000000000001",
+      "portion_index": 1,
+      "ifc_class": "IfcWall",
+      "name": "External Wall - Brick Veneer 263mm",
+      "container": "Ground Floor",
+      "declared_material": "Glasswool Insulation",
+      "resolved_material": "glasswool_insulation",
+      "material_basis": "layer_set",
+      "quantity_display": "9 m3 (net)",
+      "assigned_factor": {
+        "indicator": "GWP_total",
+        "value": 38.4,
+        "unit": "m3",
+        "tier": 2,
+        "basis": {
+          "kind": "declared",
+          "epd_id": "EPD-AU-00301",
+          "source": "EPD Australasia",
+          "checks_passed": [
+            "pcr",
+            "unit",
+            "modules",
+            "validity"
+          ],
+          "conversion_note": "Direct m3 match (9 m3)",
+          "rationale": "Selected industry_average EPD 'Australian Glasswool Batt Insulation (Industry Average)'. 9.0."
+        },
+        "interval": null
+      },
+      "gwp_kgco2e": 345.6,
+      "flagged": false,
+      "flag_reason": null,
+      "rejected_epds": [],
+      "cache_hit": false
+    },
+    {
+      "global_id": "1WallExt00000000000001",
+      "portion_index": 2,
+      "ifc_class": "IfcWall",
+      "name": "External Wall - Brick Veneer 263mm",
+      "container": "Ground Floor",
+      "declared_material": "Air Cavity",
+      "resolved_material": "air_cavity",
+      "material_basis": "layer_set",
+      "quantity_display": "5 m3 (net)",
+      "assigned_factor": {
+        "indicator": "GWP_total",
+        "value": 0.0,
+        "unit": "m3",
+        "tier": 2,
+        "basis": {
+          "kind": "declared",
+          "epd_id": "EPD-AU-00901",
+          "source": "EPD Australasia",
+          "checks_passed": [
+            "pcr",
+            "unit",
+            "modules",
+            "validity"
+          ],
+          "conversion_note": "Direct m3 match (5 m3)",
+          "rationale": "Selected industry_average EPD 'Air Cavity (Zero Embodied Carbon Placeholder)'. 5.0."
+        },
+        "interval": null
+      },
+      "gwp_kgco2e": 0.0,
+      "flagged": false,
+      "flag_reason": null,
+      "rejected_epds": [],
+      "cache_hit": false
+    },
+    {
+      "global_id": "1WallExt00000000000001",
+      "portion_index": 3,
+      "ifc_class": "IfcWall",
+      "name": "External Wall - Brick Veneer 263mm",
+      "container": "Ground Floor",
+      "declared_material": "Plasterboard 13mm",
+      "resolved_material": "plasterboard",
+      "material_basis": "layer_set",
+      "quantity_display": "1.3 m3 (net)",
+      "assigned_factor": {
+        "indicator": "GWP_total",
+        "value": 4.25,
+        "unit": "m2",
+        "tier": 1,
+        "basis": {
+          "kind": "declared",
+          "epd_id": "EPD-AU-00401",
+          "source": "EPD Australasia",
+          "checks_passed": [
+            "pcr",
+            "unit",
+            "modules",
+            "validity"
+          ],
+          "conversion_note": "Direct m2 match (100 m2)",
+          "rationale": "Selected product_specific EPD 'Gyprock 13mm Standard Plasterboard'. 100.0."
+        },
+        "interval": null
+      },
+      "gwp_kgco2e": 425.0,
+      "flagged": false,
+      "flag_reason": null,
+      "rejected_epds": [],
+      "cache_hit": false
+    },
+    {
+      "global_id": "2SlabGnd00000000000001",
+      "portion_index": 0,
+      "ifc_class": "IfcSlab",
+      "name": "Ground Slab - 32MPa Concrete",
+      "container": "Ground Floor",
+      "declared_material": "Concrete 32 MPa",
+      "resolved_material": "concrete_32_mpa",
+      "material_basis": "single",
+      "quantity_display": "45 m3 (net)",
+      "assigned_factor": {
+        "indicator": "GWP_total",
+        "value": 282.667,
+        "unit": "m3",
+        "tier": 3,
+        "basis": {
+          "kind": "estimated",
+          "analogue_ids": [
+            "EPD-AU-00101",
+            "EPD-EC3-00701",
+            "EPD-EC3-00702"
+          ],
+          "method": "mass_weighted_mean",
+          "adjustments": [
+            "regional_mix_analogue"
+          ],
+          "confidence": 0.808,
+          "rationale": "Selected 3 admissible analogue EPDs for 'concrete_32_mpa' from EC3/corpus."
+        },
+        "interval": [
+          234.169,
+          331.164
+        ]
+      },
+      "gwp_kgco2e": 12720.015,
+      "flagged": false,
+      "flag_reason": null,
+      "rejected_epds": [],
+      "cache_hit": false
+    },
+    {
+      "global_id": "3ColStl000000000000001",
+      "portion_index": 0,
+      "ifc_class": "IfcColumn",
+      "name": "C1 - Steel Column 250UC72.9",
+      "container": "Ground Floor",
+      "declared_material": null,
+      "resolved_material": "structural_steel",
+      "material_basis": "none",
+      "quantity_display": "1.2 m3 (net)",
+      "assigned_factor": {
+        "indicator": "GWP_total",
+        "value": 2180.0,
+        "unit": "t",
+        "tier": 1,
+        "basis": {
+          "kind": "declared",
+          "epd_id": "EPD-AU-00501",
+          "source": "EPD Australasia",
+          "checks_passed": [
+            "pcr",
+            "unit",
+            "modules",
+            "validity"
+          ],
+          "conversion_note": "Converted 1.2 m3 to 9.42 t via density 7850.0 kg/m3",
+          "rationale": "Selected product_specific EPD 'BlueScope Hot-Rolled Structural Steel Sections'. 9.42."
+        },
+        "interval": null
+      },
+      "gwp_kgco2e": 20535.6,
+      "flagged": false,
+      "flag_reason": null,
+      "rejected_epds": [],
+      "cache_hit": false
+    },
+    {
+      "global_id": "4Beam40M00000000000001",
+      "portion_index": 0,
+      "ifc_class": "IfcBeam",
+      "name": "B1 - Post-Tensioned Beam 40 MPa",
+      "container": "Level 1",
+      "declared_material": "Concrete 40 MPa",
+      "resolved_material": "concrete_40_mpa",
+      "material_basis": "single",
+      "quantity_display": "18.5 m3 (net)",
+      "assigned_factor": {
+        "indicator": "GWP_total",
+        "value": 282.667,
+        "unit": "m3",
+        "tier": 3,
+        "basis": {
+          "kind": "estimated",
+          "analogue_ids": [
+            "EPD-EC3-00701",
+            "EPD-EC3-00702",
+            "EPD-AU-00101"
+          ],
+          "method": "mass_weighted_mean",
+          "adjustments": [
+            "regional_mix_analogue"
+          ],
+          "confidence": 0.808,
+          "rationale": "Selected 3 admissible analogue EPDs for 'concrete_40_mpa' from EC3/corpus."
+        },
+        "interval": [
+          234.169,
+          331.164
+        ]
+      },
+      "gwp_kgco2e": 5229.339,
+      "flagged": false,
+      "flag_reason": null,
+      "rejected_epds": [],
+      "cache_hit": false
+    },
+    {
+      "global_id": "6Win000100000000000001",
+      "portion_index": 0,
+      "ifc_class": "IfcWindow",
+      "name": "W01 - Glazed Curtain Window",
+      "container": "Ground Floor",
+      "declared_material": null,
+      "resolved_material": "aluminium_window",
+      "material_basis": "none",
+      "quantity_display": "17.3 m2 (unknown)",
+      "assigned_factor": {
+        "indicator": "GWP_total",
+        "value": 240.0,
+        "unit": "each",
+        "tier": 4,
+        "basis": {
+          "kind": "national_default",
+          "epd_id": null,
+          "source": "NABERS Embodied Carbon v2025 Default",
+          "checks_passed": [],
+          "conversion_note": "Direct each match (4 each)",
+          "rationale": "Fallback to NABERS national default factor for 'aluminium_window'."
+        },
+        "interval": null
+      },
+      "gwp_kgco2e": 960.0,
+      "flagged": true,
+      "flag_reason": "Tier 4 national default fallback (low interpretation confidence or no EPD)",
+      "rejected_epds": [],
+      "cache_hit": false
+    },
+    {
+      "global_id": "5Door00100000000000001",
+      "portion_index": 0,
+      "ifc_class": "IfcDoor",
+      "name": "D01 - Timber Solid Core Door",
+      "container": "Ground Floor",
+      "declared_material": "Timber Door",
+      "resolved_material": "timber_door",
+      "material_basis": "single",
+      "quantity_display": "1 each",
+      "assigned_factor": {
+        "indicator": "GWP_total",
+        "value": 42.0,
+        "unit": "each",
+        "tier": 1,
+        "basis": {
+          "kind": "declared",
+          "epd_id": "EPD-AU-00601",
+          "source": "EPD Australasia",
+          "checks_passed": [
+            "pcr",
+            "unit",
+            "modules",
+            "validity"
+          ],
+          "conversion_note": "Direct each match (1 each)",
+          "rationale": "Selected product_specific EPD 'Australian Solid-Core Timber Internal Door Leaf'. 1.0."
+        },
+        "interval": null
+      },
+      "gwp_kgco2e": 42.0,
+      "flagged": false,
+      "flag_reason": null,
+      "rejected_epds": [],
+      "cache_hit": false
+    },
+    {
+      "global_id": "5Door00200000000000002",
+      "portion_index": 0,
+      "ifc_class": "IfcDoor",
+      "name": "D01 - Timber Solid Core Door",
+      "container": "Ground Floor",
+      "declared_material": "Timber Door",
+      "resolved_material": "timber_door",
+      "material_basis": "single",
+      "quantity_display": "1 each",
+      "assigned_factor": {
+        "indicator": "GWP_total",
+        "value": 42.0,
+        "unit": "each",
+        "tier": 1,
+        "basis": {
+          "kind": "declared",
+          "epd_id": "EPD-AU-00601",
+          "source": "EPD Australasia",
+          "checks_passed": [
+            "pcr",
+            "unit",
+            "modules",
+            "validity"
+          ],
+          "conversion_note": "Direct each match (1 each)",
+          "rationale": "Selected product_specific EPD 'Australian Solid-Core Timber Internal Door Leaf'. 1.0."
+        },
+        "interval": null
+      },
+      "gwp_kgco2e": 42.0,
+      "flagged": false,
+      "flag_reason": null,
+      "rejected_epds": [],
+      "cache_hit": true
+    },
+    {
+      "global_id": "5Door00300000000000003",
+      "portion_index": 0,
+      "ifc_class": "IfcDoor",
+      "name": "D01 - Timber Solid Core Door",
+      "container": "Ground Floor",
+      "declared_material": "Timber Door",
+      "resolved_material": "timber_door",
+      "material_basis": "single",
+      "quantity_display": "1 each",
+      "assigned_factor": {
+        "indicator": "GWP_total",
+        "value": 42.0,
+        "unit": "each",
+        "tier": 1,
+        "basis": {
+          "kind": "declared",
+          "epd_id": "EPD-AU-00601",
+          "source": "EPD Australasia",
+          "checks_passed": [
+            "pcr",
+            "unit",
+            "modules",
+            "validity"
+          ],
+          "conversion_note": "Direct each match (1 each)",
+          "rationale": "Selected product_specific EPD 'Australian Solid-Core Timber Internal Door Leaf'. 1.0."
+        },
+        "interval": null
+      },
+      "gwp_kgco2e": 42.0,
+      "flagged": false,
+      "flag_reason": null,
+      "rejected_epds": [],
+      "cache_hit": true
+    },
+    {
+      "global_id": "7Proxy0100000000000001",
+      "portion_index": 0,
+      "ifc_class": "IfcBuildingElementProxy",
+      "name": "Custom Acoustic Baffle",
+      "container": "Level 1",
+      "declared_material": null,
+      "resolved_material": "acoustic_baffle",
+      "material_basis": "none",
+      "quantity_display": "32 m2 (net)",
+      "assigned_factor": {
+        "indicator": "GWP_total",
+        "value": 95.0,
+        "unit": "m2",
+        "tier": 4,
+        "basis": {
+          "kind": "national_default",
+          "epd_id": null,
+          "source": "NABERS Embodied Carbon v2025 Default",
+          "checks_passed": [],
+          "conversion_note": "Direct m2 match (32 m2)",
+          "rationale": "Fallback to NABERS national default factor for 'acoustic_baffle'."
+        },
+        "interval": null
+      },
+      "gwp_kgco2e": 3040.0,
+      "flagged": true,
+      "flag_reason": "IfcBuildingElementProxy: always flagged for human verification",
+      "rejected_epds": [],
+      "cache_hit": false
+    }
+  ],
+  "audit_records": [
+    {
+      "timestamp": "2026-12-04T18:13:38.156+00:00",
+      "assessment_id": "ASM-DA5583A6",
+      "model_hash": "68c118b03cf7ee7fcc25ef3e974a9a5b341e05162bf1815ab5cbd7715e8aef4e",
+      "global_id": "1WallExt00000000000001",
+      "portion_index": 0,
+      "agent": "match",
+      "model_id": "claude-sonnet-5-5 (local-sim)",
+      "prompt_version": "v1-8559476046",
+      "tool_calls": [
+        {
+          "tool": "search_epds",
+          "input": {
+            "query": "clay_brick"
+          }
+        },
+        {
+          "tool": "check_admissibility",
+          "input": {
+            "epd_id": "EPD-AU-00201"
+          }
+        }
+      ],
+      "decision": {
+        "epd_id": "EPD-AU-00201",
+        "checks_passed": [
+          "pcr",
+          "unit",
+          "modules",
+          "validity"
+        ],
+        "rationale": "Selected product_specific EPD 'Austral Bricks Clay Masonry Unit (Declared per tonne)'. 20.900000000000002."
+      },
+      "evidence_ref": "EPD-AU-00201",
+      "tier": null,
+      "tokens_in": 920,
+      "tokens_out": 160,
+      "cost_usd": 0.00344,
+      "cache_hit": false
+    },
+    {
+      "timestamp": "2026-12-04T18:13:38.170+00:00",
+      "assessment_id": "ASM-DA5583A6",
+      "model_hash": "68c118b03cf7ee7fcc25ef3e974a9a5b341e05162bf1815ab5cbd7715e8aef4e",
+      "global_id": "1WallExt00000000000001",
+      "portion_index": 1,
+      "agent": "match",
+      "model_id": "claude-sonnet-5-5 (local-sim)",
+      "prompt_version": "v1-8559476046",
+      "tool_calls": [
+        {
+          "tool": "search_epds",
+          "input": {
+            "query": "glasswool_insulation"
+          }
+        },
+        {
+          "tool": "check_admissibility",
+          "input": {
+            "epd_id": "EPD-AU-00301"
+          }
+        }
+      ],
+      "decision": {
+        "epd_id": "EPD-AU-00301",
+        "checks_passed": [
+          "pcr",
+          "unit",
+          "modules",
+          "validity"
+        ],
+        "rationale": "Selected industry_average EPD 'Australian Glasswool Batt Insulation (Industry Average)'. 9.0."
+      },
+      "evidence_ref": "EPD-AU-00301",
+      "tier": null,
+      "tokens_in": 920,
+      "tokens_out": 160,
+      "cost_usd": 0.00344,
+      "cache_hit": false
+    },
+    {
+      "timestamp": "2026-12-04T18:13:38.184+00:00",
+      "assessment_id": "ASM-DA5583A6",
+      "model_hash": "68c118b03cf7ee7fcc25ef3e974a9a5b341e05162bf1815ab5cbd7715e8aef4e",
+      "global_id": "1WallExt00000000000001",
+      "portion_index": 2,
+      "agent": "match",
+      "model_id": "claude-sonnet-5-5 (local-sim)",
+      "prompt_version": "v1-8559476046",
+      "tool_calls": [
+        {
+          "tool": "search_epds",
+          "input": {
+            "query": "air_cavity"
+          }
+        },
+        {
+          "tool": "check_admissibility",
+          "input": {
+            "epd_id": "EPD-AU-00901"
+          }
+        }
+      ],
+      "decision": {
+        "epd_id": "EPD-AU-00901",
+        "checks_passed": [
+          "pcr",
+          "unit",
+          "modules",
+          "validity"
+        ],
+        "rationale": "Selected industry_average EPD 'Air Cavity (Zero Embodied Carbon Placeholder)'. 5.0."
+      },
+      "evidence_ref": "EPD-AU-00901",
+      "tier": null,
+      "tokens_in": 920,
+      "tokens_out": 160,
+      "cost_usd": 0.00344,
+      "cache_hit": false
+    },
+    {
+      "timestamp": "2026-12-04T18:13:38.196+00:00",
+      "assessment_id": "ASM-DA5583A6",
+      "model_hash": "68c118b03cf7ee7fcc25ef3e974a9a5b341e05162bf1815ab5cbd7715e8aef4e",
+      "global_id": "1WallExt00000000000001",
+      "portion_index": 3,
+      "agent": "match",
+      "model_id": "claude-sonnet-5-5 (local-sim)",
+      "prompt_version": "v1-8559476046",
+      "tool_calls": [
+        {
+          "tool": "search_epds",
+          "input": {
+            "query": "plasterboard"
+          }
+        },
+        {
+          "tool": "check_admissibility",
+          "input": {
+            "epd_id": "EPD-AU-00401"
+          }
+        }
+      ],
+      "decision": {
+        "epd_id": "EPD-AU-00401",
+        "checks_passed": [
+          "pcr",
+          "unit",
+          "modules",
+          "validity"
+        ],
+        "rationale": "Selected product_specific EPD 'Gyprock 13mm Standard Plasterboard'. 100.0."
+      },
+      "evidence_ref": "EPD-AU-00401",
+      "tier": null,
+      "tokens_in": 920,
+      "tokens_out": 160,
+      "cost_usd": 0.00344,
+      "cache_hit": false
+    },
+    {
+      "timestamp": "2026-12-04T18:13:38.210+00:00",
+      "assessment_id": "ASM-DA5583A6",
+      "model_hash": "68c118b03cf7ee7fcc25ef3e974a9a5b341e05162bf1815ab5cbd7715e8aef4e",
+      "global_id": "2SlabGnd00000000000001",
+      "portion_index": 0,
+      "agent": "match",
+      "model_id": "claude-sonnet-5-5 (local-sim)",
+      "prompt_version": "v1-8559476046",
+      "tool_calls": [
+        {
+          "tool": "search_epds",
+          "input": {
+            "query": "concrete_32_mpa"
+          }
+        }
+      ],
+      "decision": {
+        "reason": "No admissible EPD found for 'concrete_32_mpa'",
+        "rejected_candidates": []
+      },
+      "evidence_ref": "none",
+      "tier": null,
+      "tokens_in": 920,
+      "tokens_out": 160,
+      "cost_usd": 0.00344,
+      "cache_hit": false
+    },
+    {
+      "timestamp": "2026-12-04T18:13:38.224+00:00",
+      "assessment_id": "ASM-DA5583A6",
+      "model_hash": "68c118b03cf7ee7fcc25ef3e974a9a5b341e05162bf1815ab5cbd7715e8aef4e",
+      "global_id": "2SlabGnd00000000000001",
+      "portion_index": 0,
+      "agent": "infer",
+      "model_id": "claude-opus-5-5 (local-sim)",
+      "prompt_version": "v1-49a1cef474",
+      "tool_calls": [],
+      "decision": {
+        "analogue_ids": [
+          "EPD-AU-00101",
+          "EPD-EC3-00701",
+          "EPD-EC3-00702"
+        ],
+        "method": "mass_weighted_mean",
+        "adjustments": [
+          "regional_mix_analogue"
+        ],
+        "rationale": "Selected 3 admissible analogue EPDs for 'concrete_32_mpa' from EC3/corpus."
+      },
+      "evidence_ref": "EPD-AU-00101, EPD-EC3-00701, EPD-EC3-00702",
+      "tier": 3,
+      "tokens_in": 850,
+      "tokens_out": 140,
+      "cost_usd": 0.0062,
+      "cache_hit": false
+    },
+    {
+      "timestamp": "2026-12-04T18:13:38.236+00:00",
+      "assessment_id": "ASM-DA5583A6",
+      "model_hash": "68c118b03cf7ee7fcc25ef3e974a9a5b341e05162bf1815ab5cbd7715e8aef4e",
+      "global_id": "3ColStl000000000000001",
+      "portion_index": 0,
+      "agent": "interpret",
+      "model_id": "claude-haiku-5-5 (local-sim)",
+      "prompt_version": "v1-d6c05e5e0f",
+      "tool_calls": [],
+      "decision": {
+        "material_class": "structural_steel",
+        "confidence": 0.91,
+        "evidence_basis": "Inferred structural_steel from name='C1 - Steel Column 250UC72.9', object_type='None'"
+      },
+      "evidence_ref": "Inferred structural_steel from name='C1 - Steel Column 250UC72.9', object_type='None'",
+      "tier": null,
+      "tokens_in": 850,
+      "tokens_out": 140,
+      "cost_usd": 0.000155,
+      "cache_hit": false
+    },
+    {
+      "timestamp": "2026-12-04T18:13:38.250+00:00",
+      "assessment_id": "ASM-DA5583A6",
+      "model_hash": "68c118b03cf7ee7fcc25ef3e974a9a5b341e05162bf1815ab5cbd7715e8aef4e",
+      "global_id": "3ColStl000000000000001",
+      "portion_index": 0,
+      "agent": "match",
+      "model_id": "claude-sonnet-5-5 (local-sim)",
+      "prompt_version": "v1-8559476046",
+      "tool_calls": [
+        {
+          "tool": "search_epds",
+          "input": {
+            "query": "structural_steel"
+          }
+        },
+        {
+          "tool": "check_admissibility",
+          "input": {
+            "epd_id": "EPD-AU-00501"
+          }
+        }
+      ],
+      "decision": {
+        "epd_id": "EPD-AU-00501",
+        "checks_passed": [
+          "pcr",
+          "unit",
+          "modules",
+          "validity"
+        ],
+        "rationale": "Selected product_specific EPD 'BlueScope Hot-Rolled Structural Steel Sections'. 9.42."
+      },
+      "evidence_ref": "EPD-AU-00501",
+      "tier": null,
+      "tokens_in": 920,
+      "tokens_out": 160,
+      "cost_usd": 0.00344,
+      "cache_hit": false
+    },
+    {
+      "timestamp": "2026-12-04T18:13:38.264+00:00",
+      "assessment_id": "ASM-DA5583A6",
+      "model_hash": "68c118b03cf7ee7fcc25ef3e974a9a5b341e05162bf1815ab5cbd7715e8aef4e",
+      "global_id": "4Beam40M00000000000001",
+      "portion_index": 0,
+      "agent": "match",
+      "model_id": "claude-sonnet-5-5 (local-sim)",
+      "prompt_version": "v1-8559476046",
+      "tool_calls": [
+        {
+          "tool": "search_epds",
+          "input": {
+            "query": "concrete_40_mpa"
+          }
+        }
+      ],
+      "decision": {
+        "reason": "No admissible EPD found for 'concrete_40_mpa'",
+        "rejected_candidates": []
+      },
+      "evidence_ref": "none",
+      "tier": null,
+      "tokens_in": 920,
+      "tokens_out": 160,
+      "cost_usd": 0.00344,
+      "cache_hit": false
+    },
+    {
+      "timestamp": "2026-12-04T18:13:38.278+00:00",
+      "assessment_id": "ASM-DA5583A6",
+      "model_hash": "68c118b03cf7ee7fcc25ef3e974a9a5b341e05162bf1815ab5cbd7715e8aef4e",
+      "global_id": "4Beam40M00000000000001",
+      "portion_index": 0,
+      "agent": "infer",
+      "model_id": "claude-opus-5-5 (local-sim)",
+      "prompt_version": "v1-49a1cef474",
+      "tool_calls": [],
+      "decision": {
+        "analogue_ids": [
+          "EPD-EC3-00701",
+          "EPD-EC3-00702",
+          "EPD-AU-00101"
+        ],
+        "method": "mass_weighted_mean",
+        "adjustments": [
+          "regional_mix_analogue"
+        ],
+        "rationale": "Selected 3 admissible analogue EPDs for 'concrete_40_mpa' from EC3/corpus."
+      },
+      "evidence_ref": "EPD-EC3-00701, EPD-EC3-00702, EPD-AU-00101",
+      "tier": 3,
+      "tokens_in": 850,
+      "tokens_out": 140,
+      "cost_usd": 0.0062,
+      "cache_hit": false
+    },
+    {
+      "timestamp": "2026-12-04T18:13:38.294+00:00",
+      "assessment_id": "ASM-DA5583A6",
+      "model_hash": "68c118b03cf7ee7fcc25ef3e974a9a5b341e05162bf1815ab5cbd7715e8aef4e",
+      "global_id": "6Win000100000000000001",
+      "portion_index": 0,
+      "agent": "interpret",
+      "model_id": "claude-haiku-5-5 (local-sim)",
+      "prompt_version": "v1-d6c05e5e0f",
+      "tool_calls": [],
+      "decision": {
+        "material_class": "aluminium_window",
+        "confidence": 0.52,
+        "evidence_basis": "Generic material on IfcWindow; low confidence inference from 'None'"
+      },
+      "evidence_ref": "Generic material on IfcWindow; low confidence inference from 'None'",
+      "tier": null,
+      "tokens_in": 850,
+      "tokens_out": 140,
+      "cost_usd": 0.000155,
+      "cache_hit": false
+    },
+    {
+      "timestamp": "2026-12-04T18:13:38.309+00:00",
+      "assessment_id": "ASM-DA5583A6",
+      "model_hash": "68c118b03cf7ee7fcc25ef3e974a9a5b341e05162bf1815ab5cbd7715e8aef4e",
+      "global_id": "5Door00100000000000001",
+      "portion_index": 0,
+      "agent": "match",
+      "model_id": "claude-sonnet-5-5 (local-sim)",
+      "prompt_version": "v1-8559476046",
+      "tool_calls": [
+        {
+          "tool": "search_epds",
+          "input": {
+            "query": "timber_door"
+          }
+        },
+        {
+          "tool": "check_admissibility",
+          "input": {
+            "epd_id": "EPD-AU-00601"
+          }
+        }
+      ],
+      "decision": {
+        "epd_id": "EPD-AU-00601",
+        "checks_passed": [
+          "pcr",
+          "unit",
+          "modules",
+          "validity"
+        ],
+        "rationale": "Selected product_specific EPD 'Australian Solid-Core Timber Internal Door Leaf'. 1.0."
+      },
+      "evidence_ref": "EPD-AU-00601",
+      "tier": null,
+      "tokens_in": 920,
+      "tokens_out": 160,
+      "cost_usd": 0.00344,
+      "cache_hit": false
+    },
+    {
+      "timestamp": "2026-12-04T18:13:38.320+00:00",
+      "assessment_id": "ASM-DA5583A6",
+      "model_hash": "68c118b03cf7ee7fcc25ef3e974a9a5b341e05162bf1815ab5cbd7715e8aef4e",
+      "global_id": "5Door00200000000000002",
+      "portion_index": 0,
+      "agent": "match",
+      "model_id": "claude-sonnet-5-5 (local-sim)",
+      "prompt_version": "v1-8559476046",
+      "tool_calls": [],
+      "decision": {
+        "epd_id": "EPD-AU-00601",
+        "checks_passed": [
+          "pcr",
+          "unit",
+          "modules",
+          "validity"
+        ],
+        "rationale": "Selected product_specific EPD 'Australian Solid-Core Timber Internal Door Leaf'. 1.0."
+      },
+      "evidence_ref": "EPD-AU-00601",
+      "tier": null,
+      "tokens_in": 0,
+      "tokens_out": 0,
+      "cost_usd": 0.0,
+      "cache_hit": true
+    },
+    {
+      "timestamp": "2026-12-04T18:13:38.332+00:00",
+      "assessment_id": "ASM-DA5583A6",
+      "model_hash": "68c118b03cf7ee7fcc25ef3e974a9a5b341e05162bf1815ab5cbd7715e8aef4e",
+      "global_id": "5Door00300000000000003",
+      "portion_index": 0,
+      "agent": "match",
+      "model_id": "claude-sonnet-5-5 (local-sim)",
+      "prompt_version": "v1-8559476046",
+      "tool_calls": [],
+      "decision": {
+        "epd_id": "EPD-AU-00601",
+        "checks_passed": [
+          "pcr",
+          "unit",
+          "modules",
+          "validity"
+        ],
+        "rationale": "Selected product_specific EPD 'Australian Solid-Core Timber Internal Door Leaf'. 1.0."
+      },
+      "evidence_ref": "EPD-AU-00601",
+      "tier": null,
+      "tokens_in": 0,
+      "tokens_out": 0,
+      "cost_usd": 0.0,
+      "cache_hit": true
+    },
+    {
+      "timestamp": "2026-12-04T18:13:38.346+00:00",
+      "assessment_id": "ASM-DA5583A6",
+      "model_hash": "68c118b03cf7ee7fcc25ef3e974a9a5b341e05162bf1815ab5cbd7715e8aef4e",
+      "global_id": "7Proxy0100000000000001",
+      "portion_index": 0,
+      "agent": "interpret",
+      "model_id": "claude-haiku-5-5 (local-sim)",
+      "prompt_version": "v1-d6c05e5e0f",
+      "tool_calls": [],
+      "decision": {
+        "material_class": "acoustic_baffle",
+        "confidence": 0.45,
+        "evidence_basis": "IfcBuildingElementProxy 'Custom Acoustic Baffle' lacks material; low confidence"
+      },
+      "evidence_ref": "IfcBuildingElementProxy 'Custom Acoustic Baffle' lacks material; low confidence",
+      "tier": null,
+      "tokens_in": 850,
+      "tokens_out": 140,
+      "cost_usd": 0.000155,
+      "cache_hit": false
+    }
+  ]
+}
