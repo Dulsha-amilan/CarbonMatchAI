@@ -138,18 +138,36 @@ def validate_ifc_file(path: Path) -> IntakeResult:
     steps.append(ValidationStep(4, "Schema identifier", "pass", f"Supported schema: {schema}"))
 
     # 5. Parser check (IfcOpenShell if available, else STEP DATA section check)
-    if "DATA;" not in text or "ENDSEC;" not in text:
-        steps.append(ValidationStep(5, "IFC parser check", "fail", "Missing DATA section"))
+    parser_detail = "STEP DATA section fallback"
+    try:
+        import ifcopenshell
+
+        ifcopenshell.open(str(path))
+        parser_detail = f"IfcOpenShell {getattr(ifcopenshell, 'version', 'unknown')} parsed successfully"
+    except ImportError:
+        if "DATA;" not in text or "ENDSEC;" not in text:
+            steps.append(ValidationStep(5, "IFC parser check", "fail", "Missing DATA section"))
+            return IntakeResult(
+                accepted=False,
+                model_hash=model_hash,
+                file_name=path.name,
+                file_size_bytes=size_bytes,
+                schema=schema,
+                rejection_reason="IFC parser failed: missing DATA section.",
+                steps=steps,
+            )
+    except Exception as exc:
+        steps.append(ValidationStep(5, "IFC parser check", "fail", str(exc)))
         return IntakeResult(
             accepted=False,
             model_hash=model_hash,
             file_name=path.name,
             file_size_bytes=size_bytes,
             schema=schema,
-            rejection_reason="IFC parser failed: missing DATA section.",
+            rejection_reason=f"IfcOpenShell rejected the model: {exc}",
             steps=steps,
         )
-    steps.append(ValidationStep(5, "IFC parser check", "pass", "Model parsed cleanly"))
+    steps.append(ValidationStep(5, "IFC parser check", "pass", parser_detail))
 
     upper_text = text.upper()
 

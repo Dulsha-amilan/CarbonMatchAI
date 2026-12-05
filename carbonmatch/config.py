@@ -26,12 +26,6 @@ def _env_int(name: str, default: int) -> int:
 @dataclass
 class Config:
     # Model settings (Section 8.2)
-    anthropic_api_key: str | None = field(
-        default_factory=lambda: os.getenv("ANTHROPIC_API_KEY")
-    )
-    use_mock_llm_if_no_key: bool = field(
-        default_factory=lambda: os.getenv("CARBONMATCH_USE_MOCK_LLM", "true").lower() == "true"
-    )
     model_interpret: str = field(
         default_factory=lambda: os.getenv("CARBONMATCH_MODEL_INTERPRET", "claude-haiku-5-5")
     )

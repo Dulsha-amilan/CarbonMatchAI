@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 from typing import Optional
 
@@ -47,18 +46,6 @@ def assess(
     if out_json:
         out_json.write_text(summary.model_dump_json(indent=2), encoding="utf-8")
         typer.echo(f"\nSaved full report to {out_json}")
-
-
-@app.command()
-def serve(
-    host: str = typer.Option("127.0.0.1", help="Bind host"),
-    port: int = typer.Option(8000, help="Bind port"),
-) -> None:
-    """Launch the CarbonMatchAI interactive web demo."""
-    import uvicorn
-
-    uvicorn.run("carbonmatch.web:app", host=host, port=port, reload=False)
-
 
 if __name__ == "__main__":
     app()

@@ -357,6 +357,24 @@ def run_assessment(
     vres = verify_results(verify_payload)
     reasons = vres.decision.reasons
     flagged_set = set(vres.decision.flagged_ids)
+    audit_log.append(
+        AuditRecord(
+            assessment_id=assessment_id,
+            model_hash=import_report.intake["model_hash"],
+            global_id="*",
+            portion_index=-1,
+            agent="verify",
+            model_id=vres.model_id,
+            prompt_version=vres.prompt_version,
+            tool_calls=vres.tool_calls,
+            decision=vres.decision.model_dump(),
+            evidence_ref="assessment_verification",
+            tokens_in=vres.tokens_in,
+            tokens_out=vres.tokens_out,
+            cost_usd=estimate_cost_usd(cfg.model_for("verify"), vres.tokens_in, vres.tokens_out),
+            cache_hit=False,
+        )
+    )
     for p in portions_out:
         key = f"{p.global_id}#{p.portion_index}"
         if key in flagged_set:
