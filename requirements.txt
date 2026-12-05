@@ -2,3 +2,4 @@ pydantic>=2.0
 pint>=0.24
 ifcopenshell>=0.8
 typer>=0.12
+rich>=13.0

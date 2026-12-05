@@ -11,16 +11,18 @@ def test_e2e_sydney_office_assessment():
     # 8 in-scope elements (Wall, Slab, Column, Beam, 3 Doors, Window, Proxy = 9 elements; Wall splits into 4 layers = 12 portions)
     assert summary.total_elements == 9
     assert summary.total_portions == 12
-    assert summary.total_gwp_kgco2e > 0
+    assert summary.total_gwp_kgco2e is None
 
     # Excluded entities (IfcSpace, IfcOpeningElement)
     assert summary.excluded_counts.get("IFCSPACE") == 1
     assert summary.excluded_counts.get("IFCOPENINGELEMENT") == 1
 
-    # Presentation placeholder mode: no agent tier 1-3 decisions are produced.
+    # Presentation placeholder mode: no agent suggestions or carbon values are produced.
     assert summary.tier_counts["1"] == 0
     assert summary.tier_counts["2"] == 0
     assert summary.tier_counts["3"] == 0
+    assert summary.tier_counts["4"] == 0
+    assert summary.tier_counts["unresolved"] == summary.total_portions
     assert summary.cache_stats["hits"] >= 0
 
     # TC16: Audit trail completeness

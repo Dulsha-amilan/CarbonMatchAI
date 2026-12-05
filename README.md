@@ -92,7 +92,7 @@ The Interpretation, Matching, Inference, and Verification agents are Python plac
 - Inference returns no analogue result.
 - Verification flags assessed portions with a placeholder review reason.
 
-Unit conversion, PCR/module/validity checks, Tier 4 lookup, GWP arithmetic, caching, and audit structures remain implemented in deterministic Python code.
+IFC parsing and quantity/material display remain implemented. AI suggestions are disabled. The initial presentation reports all portions for reviewer material checking and does not calculate or display a total GWP.
 
 ## Configuration
 

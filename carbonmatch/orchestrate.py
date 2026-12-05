@@ -55,9 +55,9 @@ class AssessmentSummary(BaseModel):
     schema_version: str
     total_elements: int
     total_portions: int
-    total_gwp_kgco2e: float
+    total_gwp_kgco2e: float | None
     tier_counts: dict[str, int]
-    tier_gwp: dict[str, float]
+    tier_gwp: dict[str, float | None]
     cache_stats: dict[str, int]
     total_tokens_in: int
     total_tokens_out: int
@@ -112,60 +112,20 @@ def run_assessment(
 
     portions_out: list[PortionAssessment] = []
     tier_counts: dict[str, int] = {"1": 0, "2": 0, "3": 0, "4": 0, "unresolved": 0}
-    tier_gwp: dict[str, float] = {"1": 0.0, "2": 0.0, "3": 0.0, "4": 0.0}
+    tier_gwp: dict[str, float | None] = {"1": None, "2": None, "3": None, "4": None}
 
     for rec in import_report.records:
         any_cache_hit = False
         rejected_epds: list[dict[str, Any]] = []
 
         # Step 1: Material Interpretation (if missing or generic)
+        # Presentation mode: AI interpretation is disabled, even when IFC
+        # declares a material. All portions remain at confidence 0.
         if rec.declared_material is not None:
             resolved_mat = _normalize_material_key(rec.declared_material)
-            interp_conf = 1.0
         else:
-            ckey = cache_key(rec, "interpret", "v1", cfg.model_for("interpret"))
-            cached = cache.get(ckey)
-            if cached is not None:
-                interp_dec: InterpretedElement = cached["decision"]
-                any_cache_hit = True
-                audit_log.append(
-                    AuditRecord(
-                        assessment_id=assessment_id,
-                        model_hash=rec.model_hash,
-                        global_id=rec.global_id,
-                        portion_index=rec.portion_index,
-                        agent="interpret",
-                        model_id=cached["model_id"],
-                        prompt_version=cached["prompt_version"],
-                        decision=interp_dec.model_dump(),
-                        evidence_ref=interp_dec.evidence_basis,
-                        cache_hit=True,
-                    )
-                )
-            else:
-                res = interpret_element(rec)
-                interp_dec = res.decision
-                cache.set(ckey, {"decision": interp_dec, "model_id": res.model_id, "prompt_version": res.prompt_version})
-                audit_log.append(
-                    AuditRecord(
-                        assessment_id=assessment_id,
-                        model_hash=rec.model_hash,
-                        global_id=rec.global_id,
-                        portion_index=rec.portion_index,
-                        agent="interpret",
-                        model_id=res.model_id,
-                        prompt_version=res.prompt_version,
-                        tool_calls=res.tool_calls,
-                        decision=interp_dec.model_dump(),
-                        evidence_ref=interp_dec.evidence_basis,
-                        tokens_in=res.tokens_in,
-                        tokens_out=res.tokens_out,
-                        cost_usd=estimate_cost_usd(cfg.model_for("interpret"), res.tokens_in, res.tokens_out),
-                        cache_hit=False,
-                    )
-                )
-            resolved_mat = interp_dec.material_class
-            interp_conf = interp_dec.confidence
+            resolved_mat = "unknown_material"
+        interp_conf = 0.0
 
         # If interpretation confidence is below threshold, skip EPD matching and fall through to Tier 4 / review
         assigned: AssignedFactor | None = None
@@ -296,30 +256,12 @@ def run_assessment(
                                     )
                                 )
 
-        # Step 4: Tier 4 National Default Fallback (NABERS)
-        if assigned is None and rec.quantities and resolved_mat in nabers:
-            nf = nabers[resolved_mat]
-            ok, conv_note, conv_qty = convert_quantity_to_declared_unit(
-                rec.quantities, nf.unit, nf.density_kg_m3, nf.thickness_m
-            )
-            if ok and conv_qty is not None:
-                gwp_val = compute_element_gwp(conv_qty, nf.value)
-                assigned = AssignedFactor(
-                    value=nf.value,
-                    unit=nf.unit,
-                    tier=4,
-                    basis=DeclaredBasis(
-                        kind="national_default",
-                        source=nf.source,
-                        conversion_note=conv_note,
-                        rationale=f"Fallback to NABERS national default factor for '{resolved_mat}'.",
-                    ),
-                )
-
         # Accumulate totals
         if assigned is not None and gwp_val is not None:
             tkey = str(assigned.tier)
             tier_counts[tkey] += 1
+            if tier_gwp[tkey] is None:
+                tier_gwp[tkey] = 0.0
             tier_gwp[tkey] = round(tier_gwp[tkey] + gwp_val, 3)
         else:
             tier_counts["unresolved"] += 1
@@ -351,6 +293,8 @@ def run_assessment(
             "always_flag": p.flagged and p.ifc_class == "IfcBuildingElementProxy",
             "tier": p.assigned_factor.tier if p.assigned_factor else None,
             "gwp_kgco2e": p.gwp_kgco2e or 0.0,
+            "declared_material": p.declared_material,
+            "resolved_material": p.resolved_material,
         }
         for p in portions_out
     ]
@@ -381,7 +325,7 @@ def run_assessment(
             p.flagged = True
             p.flag_reason = reasons.get(key, "Flagged by Verification Agent")
 
-    total_gwp = round(sum(p.gwp_kgco2e for p in portions_out if p.gwp_kgco2e is not None), 3)
+    total_gwp = None
     tok_in, tok_out = audit_log.total_tokens()
 
     return AssessmentSummary(
@@ -394,7 +338,7 @@ def run_assessment(
         total_gwp_kgco2e=total_gwp,
         tier_counts=tier_counts,
         tier_gwp=tier_gwp,
-        cache_stats={"hits": cache.hits, "misses": cache.misses},
+        cache_stats={"hits": 0, "misses": 0},
         total_tokens_in=tok_in,
         total_tokens_out=tok_out,
         total_cost_usd=audit_log.total_cost_usd(),

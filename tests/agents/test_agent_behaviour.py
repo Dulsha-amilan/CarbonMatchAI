@@ -31,6 +31,14 @@ def test_interpret_and_infer_are_placeholders() -> None:
     assert rejected == []
 
     verified = verify_results([
-        {"global_id": "element-1", "portion_index": 0, "tier": None, "gwp_kgco2e": 0.0}
+        {
+            "global_id": "element-1",
+            "portion_index": 0,
+            "tier": None,
+            "gwp_kgco2e": 0.0,
+            "declared_material": "clay_brick",
+            "resolved_material": "clay_brick",
+        }
     ])
     assert verified.decision.flagged_ids == ["element-1#0"]
+    assert "verify the IFC material" in verified.decision.reasons["element-1#0"]
