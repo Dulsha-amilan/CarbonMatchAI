@@ -1,11 +1,6 @@
 # CarbonMatchAI
 
-CarbonMatchAI is a Python implementation of the technical specification for agent-assisted upfront embodied-carbon assessment of IFC/BIM models. It follows the determinism boundary in the specification:
-
-- AI agents interpret evidence and make admissibility/analogue decisions.
-- Deterministic code performs unit conversion, PCR/admissibility checks, GWP arithmetic, tier assignment, intervals, totals, and verification limits.
-- Agent responses are validated so they cannot emit numeric carbon-impact fields.
-- Results include a traceable audit record and data-quality tier for each material portion.
+CarbonMatchAI currently provides a command-line IFC import and review stage. It parses IFC data, reports validation results, extracts elements, materials and quantities, and highlights import failure modes. AI suggestions and carbon calculations are not part of this CLI workflow.
 
 The source specification is [docs/CarbonMatchAI_Technical_Specification_v3.docx](docs/CarbonMatchAI_Technical_Specification_v3.docx).
 
@@ -69,11 +64,9 @@ print(ifcopenshell.version)
 PY
 ```
 
-## Run an assessment
+## Run IFC import and review
 
-### CLI
-
-Assess the included Australian office fixture:
+Parse the included Australian office fixture:
 
 ```bash
 .venv/bin/python -m carbonmatch.cli \
@@ -81,36 +74,15 @@ Assess the included Australian office fixture:
   --out data/sample_report.json
 ```
 
-The command writes the full JSON report when `--out` is supplied.
-
-## Presentation placeholder mode
-
-The Interpretation, Matching, Inference, and Verification agents are Python placeholders for the presentation build. They do not call an external model or search for real EPD matches.
-
-- Interpretation returns `unknown_material` with confidence `0.0`.
-- Matching returns no admissible EPD.
-- Inference returns no analogue result.
-- Verification flags assessed portions with a placeholder review reason.
-
-IFC parsing and quantity/material display remain implemented. AI suggestions are disabled. The initial presentation reports all portions for reviewer material checking and does not calculate or display a total GWP.
+The terminal shows the IFC validation ladder, element counts by class, import failure-mode counts, excluded entities, and material portions with their quantity sources and warnings. Use `--out` to save the complete IFC import report as JSON. This command does not create an audit database or calculate GWP.
 
 ## Configuration
 
-Key environment variables:
+The IFC CLI reads `CARBONMATCH_MAX_IFC_MB` to set the maximum accepted input size (default: `500` MB). Other model, confidence, and database settings belong to later pipeline stages, not this CLI import flow.
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `CARBONMATCH_MODEL_INTERPRET` | `claude-haiku-5-5` | Interpretation model |
-| `CARBONMATCH_MODEL_MATCH` | `claude-sonnet-5-5` | Matching model |
-| `CARBONMATCH_MODEL_INFER` | `claude-opus-5-5` | Estimation model |
-| `CARBONMATCH_MODEL_VERIFY` | `claude-haiku-5-5` | Verification model |
-| `CARBONMATCH_MAX_TURNS` | `8` | Maximum agent turns |
-| `CARBONMATCH_MAX_PROJECT_TOKENS` | `500000` | Project token budget |
-| `CARBONMATCH_MAX_TOOL_FAILURES` | `2` | Consecutive tool-failure limit |
-| `CARBONMATCH_CONFIDENCE_THRESHOLD` | `0.70` | Tier 3 confidence threshold |
-| `CARBONMATCH_INTERPRET_CONFIDENCE` | `0.65` | Material interpretation threshold |
 | `CARBONMATCH_MAX_IFC_MB` | `500` | Maximum accepted IFC file size |
-| `CARBONMATCH_DB_PATH` | `data/carbonmatch.db` | SQLite audit database path |
 
 ## Testing
 
@@ -151,6 +123,6 @@ Generated indexes, reports, SQLite databases, virtual environments, caches, and 
 
 ## Implementation status
 
-The implementation includes IFC intake and validation, STEP parsing, quantity/material evidence models, admissibility and tier rules, a cache, deterministic GWP calculation, audit logging, an agent tool loop, and a CLI.
+The current CLI implements IFC intake and validation, STEP parsing, quantity/material evidence extraction, and review-oriented terminal/JSON reporting. Matching, estimation, audit workflow, and carbon calculation are outside this IFC-only CLI stage.
 
 If a real IFC contains constructs unsupported by the custom fixtures/parser, intake may fall back to warnings or unresolved quantities rather than inventing values. Technical review should be used for unresolved and low-confidence material portions.

@@ -158,6 +158,7 @@ def import_ifc(path: Path) -> ImportReport:
     return ImportReport(
         intake={
             "file_name": intake.file_name,
+            "file_size_bytes": intake.file_size_bytes,
             "model_hash": intake.model_hash,
             "schema": intake.schema,
             "warnings": intake.warnings,
