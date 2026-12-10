@@ -1,24 +1,26 @@
-"""Presentation placeholder for the Material Interpretation Agent."""
+"""Material interpretation agent for incomplete or generic IFC material evidence."""
 
 from __future__ import annotations
 
+import json
+
 from carbonmatch.ifc.evidence import ElementRecord
-from .loop import AgentRunResult, load_prompt
+
+from .loop import AgentRunResult, AgentSystem, load_prompt, run_agent
 from .schemas import InterpretedElement
 
 
 def interpret_element(record: ElementRecord) -> AgentRunResult:
-    _, pver = load_prompt("interpret")
-    decision = InterpretedElement(
-        material_class="unknown_material",
-        confidence=0.0,
-        evidence_basis="Presentation placeholder: agent interpretation not implemented",
-    )
-    return AgentRunResult(
-        decision=decision,
-        model_id="placeholder",
-        prompt_version=pver,
-        tool_calls=[],
-        tokens_in=0,
-        tokens_out=0,
+    prompt, prompt_version = load_prompt("interpret")
+    return run_agent(
+        AgentSystem("interpret", prompt, prompt_version),
+        [
+            {
+                "role": "user",
+                "content": json.dumps(record.evidence.model_dump(mode="json")),
+            }
+        ],
+        tools=[],
+        tool_fns={},
+        response_model=InterpretedElement,
     )

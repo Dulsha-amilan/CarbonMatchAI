@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import uuid
 from pathlib import Path
 from typing import Any
@@ -10,13 +11,13 @@ from pydantic import BaseModel
 
 from carbonmatch.agents.infer import infer_factor
 from carbonmatch.agents.interpret import interpret_element
+from carbonmatch.agents.loop import load_prompt
 from carbonmatch.agents.match import match_element
 from carbonmatch.agents.schemas import (
     AssignedFactor,
     DeclaredBasis,
-    EstimateDecision,
     EstimatedBasis,
-    InterpretedElement,
+    EstimateDecision,
     MatchDecision,
 )
 from carbonmatch.agents.verify import verify_results
@@ -71,7 +72,7 @@ class AssessmentSummary(BaseModel):
 
 
 def _normalize_material_key(name: str) -> str:
-    return (
+    normalized = (
         name.lower()
         .strip()
         .replace(" ", "_")
@@ -79,6 +80,7 @@ def _normalize_material_key(name: str) -> str:
         .replace("13mm", "")
         .strip("_")
     )
+    return re.sub(r"(?<=\d)_(?=(?:mpa|mm)\b)", "", normalized)
 
 
 def _format_qty(record: ElementRecord) -> str:
@@ -99,8 +101,9 @@ def run_assessment(
     epd_path: Path | None = None,
     nabers_path: Path | None = None,
     db_path: Path | None = None,
+    agents_enabled: bool = False,
 ) -> AssessmentSummary:
-    """Execute a complete end-to-end CarbonMatchAI assessment."""
+    """Assess an IFC model; Claude-backed interpretation and inference are opt-in."""
     assessment_id = f"ASM-{uuid.uuid4().hex[:8].upper()}"
     import_report: ImportReport = import_ifc(ifc_path)
     epd_corpus = load_epd_corpus(epd_path)
@@ -118,22 +121,84 @@ def run_assessment(
         any_cache_hit = False
         rejected_epds: list[dict[str, Any]] = []
 
-        # Step 1: Material Interpretation (if missing or generic)
-        # Presentation mode: AI interpretation is disabled, even when IFC
-        # declares a material. All portions remain at confidence 0.
+        # Step 1: Use a declared material directly, or interpret missing/generic evidence.
         if rec.declared_material is not None:
             resolved_mat = _normalize_material_key(rec.declared_material)
         else:
             resolved_mat = "unknown_material"
         interp_conf = 0.0
+        generic_names = {name.lower() for name in cfg.generic_material_names}
+        needs_interpretation = (
+            rec.declared_material is None
+            or rec.declared_material.strip().lower() in generic_names
+        )
 
-        # If interpretation confidence is below threshold, skip EPD matching and fall through to Tier 4 / review
+        if agents_enabled and not needs_interpretation:
+            interp_conf = 1.0
+        elif agents_enabled:
+            _, interpret_prompt_version = load_prompt("interpret")
+            interpret_key = cache_key(
+                rec, "interpret", interpret_prompt_version, cfg.model_for("interpret")
+            )
+            cached_interpretation = cache.get(interpret_key)
+            if cached_interpretation is not None:
+                interpreted = cached_interpretation["decision"]
+                any_cache_hit = True
+                model_id = cached_interpretation["model_id"]
+                prompt_version = cached_interpretation["prompt_version"]
+                tokens_in = tokens_out = 0
+                cache_hit = True
+            else:
+                interpretation_result = interpret_element(rec)
+                interpreted = interpretation_result.decision
+                model_id = interpretation_result.model_id
+                prompt_version = interpretation_result.prompt_version
+                tokens_in = interpretation_result.tokens_in
+                tokens_out = interpretation_result.tokens_out
+                cache_hit = False
+                cache.set(
+                    interpret_key,
+                    {
+                        "decision": interpreted,
+                        "model_id": model_id,
+                        "prompt_version": prompt_version,
+                    },
+                )
+            resolved_mat = _normalize_material_key(interpreted.material_class)
+            interp_conf = interpreted.confidence
+            audit_log.append(
+                AuditRecord(
+                    assessment_id=assessment_id,
+                    model_hash=rec.model_hash,
+                    global_id=rec.global_id,
+                    portion_index=rec.portion_index,
+                    agent="interpret",
+                    model_id=model_id,
+                    prompt_version=prompt_version,
+                    decision=interpreted.model_dump(),
+                    evidence_ref=interpreted.evidence_basis or "IFC evidence bundle",
+                    tokens_in=tokens_in,
+                    tokens_out=tokens_out,
+                    cost_usd=estimate_cost_usd(
+                        cfg.model_for("interpret"), tokens_in, tokens_out
+                    ),
+                    cache_hit=cache_hit,
+                )
+            )
+
+        # Low-confidence or quantity-free portions stay unresolved for human review.
         assigned: AssignedFactor | None = None
         gwp_val: float | None = None
 
-        if interp_conf >= cfg.interpretation_confidence_threshold and rec.quantities:
+        if (
+            agents_enabled
+            and interp_conf >= cfg.interpretation_confidence_threshold
+            and rec.quantities
+        ):
             # Step 2: EPD Matching (with cache)
-            mkey = cache_key(rec, "match", "v1", cfg.model_for("match"))
+            _, match_prompt_version = load_prompt("match")
+            match_model_id = "deterministic-rules-v1"
+            mkey = cache_key(rec, "match", match_prompt_version, match_model_id)
             mcached = cache.get(mkey)
             if mcached is not None:
                 match_dec = mcached["decision"]
@@ -179,7 +244,7 @@ def run_assessment(
                         evidence_ref=getattr(match_dec, "epd_id", "none"),
                         tokens_in=mres.tokens_in,
                         tokens_out=mres.tokens_out,
-                        cost_usd=estimate_cost_usd(cfg.model_for("match"), mres.tokens_in, mres.tokens_out),
+                        cost_usd=0.0,
                         cache_hit=False,
                     )
                 )
@@ -209,7 +274,19 @@ def run_assessment(
 
             # Step 3: Factor Estimation (UC4) if no admissible EPD
             if assigned is None:
-                ires = infer_factor(resolved_mat, rec.quantities, epd_index)
+                _, infer_prompt_version = load_prompt("infer")
+                infer_model_id = cfg.model_for("infer")
+                infer_key = cache_key(rec, "infer", infer_prompt_version, infer_model_id)
+                cached_inference = cache.get(infer_key)
+                if cached_inference is not None:
+                    ires = cached_inference
+                    any_cache_hit = True
+                    inference_cache_hit = True
+                else:
+                    ires = infer_factor(resolved_mat, rec.quantities, epd_index)
+                    inference_cache_hit = False
+                    if ires is not None:
+                        cache.set(infer_key, ires)
                 if ires is not None:
                     est_dec: EstimateDecision = ires.decision
                     analogues = [epd_index.get(aid) for aid in est_dec.analogue_ids if epd_index.get(aid)]
@@ -219,8 +296,21 @@ def run_assessment(
                             rec.quantities, target_unit, analogues[0].density_kg_m3, analogues[0].thickness_m
                         )
                         if ok and conv_qty is not None:
+                            weights = [
+                                (
+                                    analogue.density_kg_m3 or 1.0
+                                    if analogue.declared_unit == "m3"
+                                    else (analogue.density_kg_m3 or 1.0)
+                                    * (analogue.thickness_m or 1.0)
+                                    if analogue.declared_unit == "m2"
+                                    else 1.0
+                                )
+                                for analogue in analogues
+                            ]
                             est_val, interval, conf = derive_estimated_factor(
-                                [a.gwp_total for a in analogues], est_dec.method
+                                [a.gwp_total for a in analogues],
+                                est_dec.method,
+                                weights=weights,
                             )
                             if conf >= cfg.confidence_threshold:
                                 gwp_val = compute_element_gwp(conv_qty, est_val)
@@ -237,24 +327,78 @@ def run_assessment(
                                         rationale=est_dec.rationale,
                                     ),
                                 )
-                                audit_log.append(
-                                    AuditRecord(
-                                        assessment_id=assessment_id,
-                                        model_hash=rec.model_hash,
-                                        global_id=rec.global_id,
-                                        portion_index=rec.portion_index,
-                                        agent="infer",
-                                        model_id=ires.model_id,
-                                        prompt_version=ires.prompt_version,
-                                        decision=est_dec.model_dump(),
-                                        evidence_ref=", ".join(est_dec.analogue_ids),
-                                        tier=3,
-                                        tokens_in=ires.tokens_in,
-                                        tokens_out=ires.tokens_out,
-                                        cost_usd=estimate_cost_usd(cfg.model_for("infer"), ires.tokens_in, ires.tokens_out),
-                                        cache_hit=False,
-                                    )
+                    audit_log.append(
+                        AuditRecord(
+                            assessment_id=assessment_id,
+                            model_hash=rec.model_hash,
+                            global_id=rec.global_id,
+                            portion_index=rec.portion_index,
+                            agent="infer",
+                            model_id=ires.model_id,
+                            prompt_version=ires.prompt_version,
+                            decision=est_dec.model_dump(),
+                            evidence_ref=", ".join(est_dec.analogue_ids),
+                            tier=3 if assigned is not None else None,
+                            tokens_in=0 if inference_cache_hit else ires.tokens_in,
+                            tokens_out=0 if inference_cache_hit else ires.tokens_out,
+                            cost_usd=(
+                                0.0
+                                if inference_cache_hit
+                                else estimate_cost_usd(
+                                    cfg.model_for("infer"), ires.tokens_in, ires.tokens_out
                                 )
+                            ),
+                            cache_hit=inference_cache_hit,
+                        )
+                    )
+
+        if (
+            agents_enabled
+            and assigned is None
+            and interp_conf >= cfg.interpretation_confidence_threshold
+        ):
+            fallback = next(
+                (
+                    factor
+                    for material, factor in nabers.items()
+                    if _normalize_material_key(material) == resolved_mat
+                ),
+                None,
+            )
+            if fallback is not None:
+                ok, conversion_note, converted_qty = convert_quantity_to_declared_unit(
+                    rec.quantities,
+                    fallback.unit,
+                    fallback.density_kg_m3,
+                    fallback.thickness_m,
+                )
+                if ok and converted_qty is not None:
+                    gwp_val = compute_element_gwp(converted_qty, fallback.value)
+                    assigned = AssignedFactor(
+                        value=fallback.value,
+                        unit=fallback.unit,
+                        tier=4,
+                        basis=DeclaredBasis(
+                            kind="national_default",
+                            source=fallback.source,
+                            conversion_note=conversion_note,
+                            rationale="No admissible EPD or reliable analogue was available.",
+                        ),
+                    )
+                    audit_log.append(
+                        AuditRecord(
+                            assessment_id=assessment_id,
+                            model_hash=rec.model_hash,
+                            global_id=rec.global_id,
+                            portion_index=rec.portion_index,
+                            agent="orchestrator",
+                            model_id="deterministic-fallback-v1",
+                            prompt_version="rules-v1",
+                            decision=assigned.model_dump(),
+                            evidence_ref=fallback.source,
+                            tier=4,
+                        )
+                    )
 
         # Accumulate totals
         if assigned is not None and gwp_val is not None:
@@ -280,6 +424,12 @@ def run_assessment(
                 assigned_factor=assigned,
                 gwp_kgco2e=gwp_val,
                 flagged=rec.always_flag or (assigned is None) or (assigned.tier == 4),
+                flag_reason=(
+                    "Material interpretation confidence is below the required threshold"
+                    if agents_enabled
+                    and interp_conf < cfg.interpretation_confidence_threshold
+                    else None
+                ),
                 rejected_epds=rejected_epds,
                 cache_hit=any_cache_hit,
             )
@@ -315,7 +465,7 @@ def run_assessment(
             evidence_ref="assessment_verification",
             tokens_in=vres.tokens_in,
             tokens_out=vres.tokens_out,
-            cost_usd=estimate_cost_usd(cfg.model_for("verify"), vres.tokens_in, vres.tokens_out),
+            cost_usd=0.0,
             cache_hit=False,
         )
     )
@@ -325,7 +475,11 @@ def run_assessment(
             p.flagged = True
             p.flag_reason = reasons.get(key, "Flagged by Verification Agent")
 
-    total_gwp = None
+    total_gwp = (
+        round(sum(value or 0.0 for value in tier_gwp.values()), 3)
+        if any(value is not None for value in tier_gwp.values())
+        else None
+    )
     tok_in, tok_out = audit_log.total_tokens()
 
     return AssessmentSummary(
@@ -338,7 +492,7 @@ def run_assessment(
         total_gwp_kgco2e=total_gwp,
         tier_counts=tier_counts,
         tier_gwp=tier_gwp,
-        cache_stats={"hits": 0, "misses": 0},
+        cache_stats={"hits": cache.hits, "misses": cache.misses},
         total_tokens_in=tok_in,
         total_tokens_out=tok_out,
         total_cost_usd=audit_log.total_cost_usd(),

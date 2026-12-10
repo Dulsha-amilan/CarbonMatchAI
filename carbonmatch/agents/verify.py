@@ -1,4 +1,4 @@
-"""Presentation placeholder for the Verification Agent."""
+"""Deterministic verification and human-review flagging."""
 
 from __future__ import annotations
 
@@ -10,25 +10,30 @@ from .schemas import VerificationResult
 
 def verify_results(assessed_portions: list[dict[str, Any]]) -> AgentRunResult:
     _, pver = load_prompt("verify")
+    accepted: list[str] = []
     flagged: list[str] = []
     reasons: dict[str, str] = {}
     for item in assessed_portions:
         key = f"{item['global_id']}#{item['portion_index']}"
-        flagged.append(key)
-        declared_material = item.get("declared_material")
-        resolved_material = item.get("resolved_material")
-        if declared_material or (resolved_material and resolved_material != "unknown_material"):
-            reasons[key] = "AI suggestions disabled: reviewer to verify the IFC material"
+        if item.get("always_flag"):
+            flagged.append(key)
+            reasons[key] = "IfcBuildingElementProxy requires technical review"
+        elif item.get("tier") is None or item.get("tier") == 4:
+            flagged.append(key)
+            if item.get("resolved_material") == "unknown_material":
+                reasons[key] = "Material is unresolved; assign or verify it before assessment"
+            else:
+                reasons[key] = "No admissible factor was assigned; technical review required"
         else:
-            reasons[key] = "AI suggestions disabled: reviewer to assign the missing material"
+            accepted.append(key)
     decision = VerificationResult(
-        accepted_ids=[],
+        accepted_ids=accepted,
         flagged_ids=flagged,
         reasons=reasons,
     )
     return AgentRunResult(
         decision=decision,
-        model_id="placeholder",
+        model_id="deterministic-rules-v1",
         prompt_version=pver,
         tool_calls=[],
         tokens_in=0,
