@@ -88,6 +88,11 @@ class Config:
             os.getenv("CARBONMATCH_DB_PATH", str(BASE_DIR / "data" / "carbonmatch.db"))
         )
     )
+    epd_index_path: Path = field(
+        default_factory=lambda: Path(
+            os.getenv("CARBONMATCH_EPD_CORPUS", str(BASE_DIR / "data" / "epd-index.json"))
+        )
+    )
 
     def model_for(self, agent_name: str) -> str:
         mapping = {

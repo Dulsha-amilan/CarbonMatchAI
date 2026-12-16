@@ -1,4 +1,4 @@
-"""Material interpretation agent for incomplete or generic IFC material evidence."""
+"""Material interpretation agent for IFC material evidence."""
 
 from __future__ import annotations
 

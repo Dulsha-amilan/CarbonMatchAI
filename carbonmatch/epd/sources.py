@@ -24,6 +24,7 @@ EPD_SOURCES: tuple[EPDSource, ...] = (
         name="ec3",
         base_url="https://buildingtransparency.org/ec3/",
         jurisdiction="Global",
+        enabled=False,
     ),
     EPDSource(
         name="oekobaudat",

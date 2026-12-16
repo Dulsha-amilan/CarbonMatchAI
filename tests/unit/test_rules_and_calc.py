@@ -5,13 +5,16 @@ import pytest
 from carbonmatch.agents.loop import NumericLeak, validate_response
 from carbonmatch.agents.schemas import MatchDecision
 from carbonmatch.calc import compute_element_gwp, derive_estimated_factor
+from carbonmatch.config import cfg
 from carbonmatch.epd import load_epd_corpus
 from carbonmatch.ifc.quantities import Quantity
 from carbonmatch.rules import check_admissibility
 
 
 def test_tc03_unit_conversion_m3_to_tonnes():
-    corpus = {e.epd_id: e for e in load_epd_corpus()}
+    corpus = {
+        e.epd_id: e for e in load_epd_corpus(cfg.fixtures_dir / "epd_corpus.json")
+    }
     brick_epd = corpus["EPD-AU-00201"]  # declared per 't', density 1900 kg/m3
     quantities = {"volume": Quantity(value=10.0, unit="m3", source="base_qto", net_or_gross="net")}
     res = check_admissibility(brick_epd, quantities, ("A1", "A2", "A3"))
@@ -23,7 +26,9 @@ def test_tc03_unit_conversion_m3_to_tonnes():
 
 
 def test_tc04_pcr_incompatibility_rejected():
-    corpus = {e.epd_id: e for e in load_epd_corpus()}
+    corpus = {
+        e.epd_id: e for e in load_epd_corpus(cfg.fixtures_dir / "epd_corpus.json")
+    }
     bad_epd = corpus["EPD-BAD-00801"]
     quantities = {"count": Quantity(value=1.0, unit="each", source="base_qto", net_or_gross="unknown")}
     res = check_admissibility(bad_epd, quantities, ("A1", "A2", "A3"))
@@ -32,7 +37,9 @@ def test_tc04_pcr_incompatibility_rejected():
 
 
 def test_tc05_expired_epd_rejected():
-    corpus = {e.epd_id: e for e in load_epd_corpus()}
+    corpus = {
+        e.epd_id: e for e in load_epd_corpus(cfg.fixtures_dir / "epd_corpus.json")
+    }
     exp_epd = corpus["EPD-AU-00102-EXP"]
     quantities = {"volume": Quantity(value=5.0, unit="m3", source="base_qto", net_or_gross="net")}
     res = check_admissibility(exp_epd, quantities, ("A1", "A2", "A3"), reference_date="2026-12-04")
@@ -41,7 +48,9 @@ def test_tc05_expired_epd_rejected():
 
 
 def test_tc06_module_coverage_shortfall():
-    corpus = {e.epd_id: e for e in load_epd_corpus()}
+    corpus = {
+        e.epd_id: e for e in load_epd_corpus(cfg.fixtures_dir / "epd_corpus.json")
+    }
     partial_epd = corpus["EPD-BAD-00801"]  # only A1, A2
     quantities = {"count": Quantity(value=1.0, unit="each", source="base_qto", net_or_gross="unknown")}
     res = check_admissibility(partial_epd, quantities, ("A1", "A2", "A3"))

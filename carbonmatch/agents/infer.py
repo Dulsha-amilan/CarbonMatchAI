@@ -5,10 +5,34 @@ from __future__ import annotations
 import json
 
 from carbonmatch.epd.index import EPDIndex
+from carbonmatch.epd.schema import EPDRecord
 from carbonmatch.rules import check_admissibility
 
 from .loop import AgentRunResult, AgentSystem, load_prompt, run_agent
 from .schemas import EstimateDecision
+
+
+def admissible_analogue_candidates(
+    material_class: str,
+    element_quantities: dict,
+    epd_index: EPDIndex,
+    top_k: int = 8,
+) -> list[EPDRecord]:
+    candidates = [
+        candidate
+        for candidate in epd_index.search(
+            material_class, top_k=len(epd_index.records)
+        )
+        if check_admissibility(candidate, element_quantities)["admissible"]
+    ]
+    if not candidates:
+        return []
+    target_unit = candidates[0].declared_unit
+    return [
+        candidate
+        for candidate in candidates
+        if candidate.declared_unit == target_unit
+    ][:top_k]
 
 
 def infer_factor(
@@ -17,16 +41,12 @@ def infer_factor(
     epd_index: EPDIndex,
 ) -> AgentRunResult | None:
     """Select analogue EPDs; numeric factors remain in deterministic calculation code."""
-    candidates = [
-        candidate
-        for candidate in epd_index.search(material_class, top_k=8)
-        if check_admissibility(candidate, element_quantities)["admissible"]
-    ]
+    candidates = admissible_analogue_candidates(
+        material_class, element_quantities, epd_index
+    )
     if not candidates:
         return None
 
-    target_unit = candidates[0].declared_unit
-    candidates = [candidate for candidate in candidates if candidate.declared_unit == target_unit]
     prompt, prompt_version = load_prompt("infer")
     candidate_data = [
         {

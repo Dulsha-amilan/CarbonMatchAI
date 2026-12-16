@@ -6,7 +6,10 @@ import json
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
+from carbonmatch.config import cfg
+from carbonmatch.epd.loader import load_epd_corpus
 from carbonmatch.epd.normalize import (
     classify_material,
     expand_modules,
@@ -17,9 +20,12 @@ from carbonmatch.epd.normalize import (
 from carbonmatch.rules.modules import check_modules
 from carbonmatch.rules.pcr import check_pcr
 from carbonmatch.rules.validity import check_validity
+from scripts import refresh_epds
 from scripts.fetch_epd_australasia import (
     extract_downloads_from_product_html,
     extract_product_links_from_search_html,
+    extract_product_name_from_html,
+    parse_epd_pdf,
 )
 from scripts.fetch_oekobaudat import parse_oekobaudat_record
 
@@ -137,6 +143,7 @@ def test_epd_australasia_html_extractors() -> None:
 
     product_html = """
     <html><body>
+      <h1>ADBRI Futurecrete Zero</h1>
       <a href="/wp-content/uploads/EPD-IES-0033227-001.pdf">EPD-IES-0033227:001</a>
       <a href="/contact/">Contact Us</a>
     </body></html>
@@ -148,6 +155,33 @@ def test_epd_australasia_html_extractors() -> None:
     assert len(downloads) == 1
     assert downloads[0]["epd_id"] == "EPD-IES-0033227:001"
     assert downloads[0]["url"].endswith("EPD-IES-0033227-001.pdf")
+    assert extract_product_name_from_html(product_html) == "ADBRI Futurecrete Zero"
+
+
+def test_epd_australasia_rejects_pdf_with_missing_required_metadata(
+    tmp_path: Path, monkeypatch
+) -> None:
+    page = SimpleNamespace(extract_text=lambda: "GWP-total: 120 kg CO2e")
+
+    class FakePdf:
+        def __init__(self):
+            self.pages = [page]
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return None
+
+    pdfplumber = SimpleNamespace(open=lambda _path: FakePdf())
+    monkeypatch.setitem(sys.modules, "pdfplumber", pdfplumber)
+
+    record, warnings = parse_epd_pdf(tmp_path / "incomplete.pdf", epd_id_hint="EPD-TEST")
+
+    assert record is None
+    assert any("valid_until not found" in warning for warning in warnings)
+    assert any("PCR not found" in warning for warning in warnings)
+    assert any("declared_unit not explicitly matched" in warning for warning in warnings)
 
 
 def test_build_index_merges_multiple_files(tmp_path: Path) -> None:
@@ -181,3 +215,76 @@ def test_build_index_merges_multiple_files(tmp_path: Path) -> None:
     assert "2 unique records" in result.stdout
     merged = json.loads(out.read_text(encoding="utf-8"))
     assert len(merged) == 2
+
+
+def test_default_loader_prefers_built_index_when_present(tmp_path: Path, monkeypatch) -> None:
+    record = {
+        "epd_id": "EPD-LIVE-1",
+        "name": "Live concrete",
+        "material_class": "concrete",
+        "tier_type": "product_specific",
+        "pcr": "EN 15804+A2",
+        "declared_unit": "m3",
+        "modules": ["A1", "A2", "A3"],
+        "gwp_total": 123.0,
+        "valid_until": "2029-12-31",
+        "source": "Test source",
+    }
+    index_path = tmp_path / "epd-index.json"
+    index_path.write_text(json.dumps([record]), encoding="utf-8")
+    monkeypatch.setattr(cfg, "epd_index_path", index_path)
+
+    loaded = load_epd_corpus()
+
+    assert [epd.epd_id for epd in loaded] == ["EPD-LIVE-1"]
+
+
+def test_refresh_builds_one_corpus_from_selected_live_sources(tmp_path: Path, monkeypatch) -> None:
+    fake_root = tmp_path / "repo"
+    monkeypatch.setattr(refresh_epds, "REPO_ROOT", fake_root)
+    calls: list[list[str]] = []
+
+    def fake_run(command: list[str], cwd: Path, check: bool) -> None:
+        calls.append(command)
+        if command[1].endswith("build_index.py"):
+            input_paths = [
+                Path(path)
+                for path in command[2 : command.index("--out")]
+            ]
+            merged = [
+                record
+                for path in input_paths
+                for record in json.loads(path.read_text(encoding="utf-8"))
+            ]
+            output_path = Path(command[command.index("--out") + 1])
+            output_path.parent.mkdir(parents=True, exist_ok=True)
+            output_path.write_text(json.dumps(merged), encoding="utf-8")
+            return
+
+        output_path = Path(command[command.index("--out") + 1])
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+        source = "ÖKOBAUDAT" if command[1].endswith("fetch_oekobaudat.py") else "EPD Australasia"
+        record = {
+            "epd_id": f"EPD-{len(calls)}",
+            "source": source,
+        }
+        output_path.write_text(json.dumps([record]), encoding="utf-8")
+
+    monkeypatch.setattr(refresh_epds.subprocess, "run", fake_run)
+    output = tmp_path / "epd-index.json"
+
+    result = refresh_epds.refresh(
+        sources=["epd-australasia", "oekobaudat"],
+        out=output,
+        australasia_limit=3,
+        australasia_product_urls=["https://epd-australasia.com/epd/adbri-futurecrete-zero/"],
+        oekobaudat_name="Transportbeton",
+        oekobaudat_limit=4,
+        include_fixtures=False,
+    )
+
+    assert result == 0
+    records = json.loads(output.read_text(encoding="utf-8"))
+    assert {record["source"] for record in records} == {"EPD Australasia", "ÖKOBAUDAT"}
+    assert len(calls) == 3
+    assert calls[-1][1].endswith("build_index.py")

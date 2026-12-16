@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-import json
+import math
 import sys
 from pathlib import Path
 from typing import Any
@@ -11,8 +11,15 @@ import typer
 from rich.console import Console
 from rich.table import Table
 
+from carbonmatch.config import cfg
 from carbonmatch.ifc import ElementRecord, import_ifc
-from carbonmatch.orchestrate import PortionAssessment, run_assessment
+from carbonmatch.orchestrate import (
+    ManualFactorInput,
+    PortionAssessment,
+    ReviewRequest,
+    WorkflowProgress,
+    run_assessment,
+)
 
 app = typer.Typer(help="CarbonMatchAI: Agentic AI for upfront carbon assessment from BIM models.")
 analysis_app = typer.Typer(help="Run an agent-assisted material assessment.")
@@ -127,15 +134,29 @@ def analyze(
         "-o",
         help="Optional path to write the assessment report.",
     ),
+    epd_corpus: Path | None = typer.Option(  # noqa: B008
+        None,
+        "--epd-corpus",
+        help="EPD corpus JSON to use; defaults to data/epd-index.json when present.",
+    ),
     debug: bool = typer.Option(
         False,
         "--debug",
-        help="Print ordered agent purposes, results, model metadata, and token usage.",
+        help="Print live progress during analysis.",
     ),
 ) -> None:
     """Run material interpretation, EPD matching, inference, and verification."""
+    if debug:
+        typer.echo("=== Live analysis progress ===")
     try:
-        summary = run_assessment(ifc_file, agents_enabled=True)
+        summary = run_assessment(
+            ifc_file,
+            epd_path=epd_corpus,
+            db_path=cfg.db_path,
+            agents_enabled=True,
+            progress_callback=_print_live_progress if debug else None,
+            human_review_callback=_prompt_for_human_review,
+        )
     except (RuntimeError, ValueError) as exc:
         typer.secho(f"Assessment failed: {exc}", fg=typer.colors.RED, err=True)
         raise typer.Exit(code=1) from exc
@@ -146,6 +167,8 @@ def analyze(
     table.add_column("Value")
     table.add_row("Elements", str(summary.total_elements))
     table.add_row("Material portions", str(summary.total_portions))
+    table.add_row("EPD records", str(summary.epd_record_count))
+    table.add_row("EPD corpus", summary.epd_corpus_path)
     total_gwp = (
         str(summary.total_gwp_kgco2e)
         if summary.total_gwp_kgco2e is not None
@@ -154,95 +177,163 @@ def analyze(
     table.add_row("Resolved GWP (kgCO2e)", total_gwp)
     table.add_row("Unresolved portions", str(summary.tier_counts["unresolved"]))
     table.add_row("Review flags", str(sum(1 for portion in summary.portions if portion.flagged)))
+    table.add_row(
+        "User-supplied factors",
+        str(summary.tier_counts.get("user_supplied", 0)),
+    )
     table.add_row("Claude tokens (in / out)", f"{summary.total_tokens_in} / {summary.total_tokens_out}")
     table.add_row("Estimated API cost (USD)", f"{summary.total_cost_usd:.6f}")
     console.print(table)
     _print_workflow_summary(summary.audit_records)
     _print_agent_activity(summary.audit_records)
     _print_material_decisions(summary.portions)
-    if debug:
-        _print_debug_trace(summary.audit_records, summary.portions)
-
     if out_json:
         out_json.parent.mkdir(parents=True, exist_ok=True)
         out_json.write_text(summary.model_dump_json(indent=2), encoding="utf-8")
         typer.echo(f"\nSaved assessment report to {out_json}")
 
 
-def _print_debug_trace(
-    audit_records: list[dict[str, Any]],
-    portions: list[PortionAssessment],
-) -> None:
-    purposes = {
-        "interpret": (
-            "Infer a material class from IFC evidence when the declared material is "
-            "missing or generic."
-        ),
-        "match": (
-            "Apply deterministic PCR, unit, module, and validity checks to exact-class "
-            "EPDs; do not make a language-model call."
-        ),
-        "infer": (
-            "Select admissible analogue EPD IDs and a derivation method after no exact "
-            "admissible EPD is found."
-        ),
-        "orchestrator": (
-            "Assign a deterministic national default when no admissible EPD or reliable "
-            "analogue produced a factor."
-        ),
-        "verify": (
-            "Review final assignments and flag unresolved, Tier 4, or proxy elements."
-        ),
-    }
-    portions_by_key = {
-        (portion.global_id, portion.portion_index): portion for portion in portions
-    }
-    interpretations_by_key = {
-        (record["global_id"], record["portion_index"]): record["decision"]
-        for record in audit_records
-        if record["agent"] == "interpret"
-    }
-    typer.echo("\n=== Debug: Ordered agent and rule trace ===")
-    for index, record in enumerate(audit_records, start=1):
-        agent = record["agent"]
-        global_id = record["global_id"]
-        target = (
-            "assessment-wide"
-            if global_id == "*"
-            else f"{global_id}#{record['portion_index']}"
+def _print_live_progress(event: WorkflowProgress) -> None:
+    if event.stage == "HUMAN_REVIEW" and event.phase == "started":
+        label = "FLAGGED HUMAN_REVIEW_NEEDED"
+    else:
+        status = "START" if event.phase == "started" else "DONE"
+        label = f"{status} {event.stage}"
+    model = f" | {event.model_id}" if event.model_id else ""
+    line = (
+        f"{label}{model} | target: {event.target} | {event.detail}"
+    )
+    if event.phase == "completed" and event.model_id:
+        line += (
+            f" | tokens in/out: {event.tokens_in}/{event.tokens_out}"
+            f" | cache hit: {event.cache_hit}"
         )
-        typer.echo(
-            f"\n[{index}] {agent.upper()} | {record['model_id']} | target: {target}"
-        )
-        typer.echo(f"Purpose: {purposes.get(agent, 'Record an assessment decision.')}")
-        typer.echo(
-            f"Prompt: {record['prompt_version']} | "
-            f"tokens in/out: {record['tokens_in']}/{record['tokens_out']} | "
-            f"cache hit: {record['cache_hit']}"
-        )
-        if agent in {"match", "infer"}:
-            portion = portions_by_key.get((global_id, record["portion_index"]))
-            if portion:
-                if portion.declared_material:
-                    origin = (
-                        f"normalized from declared IFC material "
-                        f"{portion.declared_material!r}"
-                    )
-                else:
-                    interpretation = interpretations_by_key.get(
-                        (global_id, record["portion_index"])
-                    )
-                    confidence = (
-                        f", confidence {interpretation['confidence']:.2f}"
-                        if interpretation
-                        else ""
-                    )
-                    origin = f"from material interpretation{confidence}"
+    typer.echo(line)
+
+
+def _prompt_for_human_review(
+    request: ReviewRequest,
+) -> str | ManualFactorInput | None:
+    if request.kind == "manual_factor":
+        typer.echo("\n=== No admissible EPD found: enter a GWP factor ===")
+        typer.echo(request.reason)
+        if request.available_quantities:
+            typer.echo(
+                "Available IFC quantities: " + "; ".join(request.available_quantities)
+            )
+        if not request.available_units:
+            typer.echo(
+                "No usable IFC quantity is available, so a manual factor cannot "
+                "be applied."
+            )
+            return None
+
+        while True:
+            if len(request.available_units) == 1:
+                unit = request.available_units[0]
+            else:
                 typer.echo(
-                    f"Material class: {portion.resolved_material} ({origin})"
+                    "Available factor units: " + ", ".join(request.available_units)
                 )
-        typer.echo("Decision:")
-        typer.echo(json.dumps(record["decision"], indent=2, ensure_ascii=False))
+                unit = typer.prompt(
+                    "Factor unit (or 'skip' to leave unresolved)",
+                    default=request.available_units[0],
+                ).strip()
+                if unit.casefold() == "skip":
+                    return None
+                if unit not in request.available_units:
+                    typer.echo("Choose one of the available units.")
+                    continue
+
+            response = typer.prompt(
+                f"GWP factor in kgCO2e per {unit} (or 'skip' to leave unresolved)"
+            ).strip()
+            if response.casefold() == "skip":
+                return None
+            try:
+                value = float(response)
+            except ValueError:
+                typer.echo("Enter a numeric GWP factor or 'skip'.")
+                continue
+            if not math.isfinite(value):
+                typer.echo("Enter a finite numeric GWP factor.")
+                continue
+
+            source = typer.prompt("Source/reference (optional)", default="").strip()
+            if typer.confirm(
+                f"Use {value:g} kgCO2e per {unit} for this calculation?",
+                default=True,
+            ):
+                return ManualFactorInput(
+                    value=value,
+                    unit=unit,
+                    source=source or None,
+                )
+
+    typer.echo(f"\n=== Reviewer input: {request.target} ===")
+    typer.echo(request.reason)
+    if request.confidence is not None:
+        typer.echo(f"Confidence: {request.confidence:.2f}")
+
+    if request.kind == "material_class":
+        typer.echo(f"Suggested material class: {request.suggested_value}")
+        suggested = request.suggested_value
+        while True:
+            response = typer.prompt(
+                "Material class (press Enter to accept the suggestion, or type a correction; "
+                "enter 'skip' to leave unresolved)",
+                default=suggested,
+            ).strip()
+            if response.casefold() == "skip":
+                return None
+            if not response:
+                typer.echo("Enter a material class or 'skip'.")
+                continue
+            if typer.confirm(f"Confirm material class '{response}'?", default=True):
+                return response
+            suggested = response
+
+    if not request.candidates:
+        typer.echo(
+            "No admissible EPD records are available in the loaded corpus; "
+            "this element will remain flagged for review."
+        )
+        return None
+
+    allowed_ids = {candidate.epd_id for candidate in request.candidates}
+    typer.echo(f"Suggested EPD IDs: {request.suggested_value}")
+    typer.echo("Admissible EPD choices from the loaded corpus:")
+    for candidate in request.candidates:
+        typer.echo(
+            f"  {candidate.epd_id}: {candidate.name} | {candidate.material_class} | "
+            f"{candidate.tier_type} | {candidate.declared_unit} | "
+            f"modules {', '.join(candidate.modules)} | valid until {candidate.valid_until} | "
+            f"GWP {candidate.gwp_total:g} | {candidate.source} ({candidate.country})"
+        )
+
+    suggested = request.suggested_value
+    while True:
+        response = typer.prompt(
+            "Choose comma-separated EPD IDs (Enter accepts the suggestion; 'skip' leaves "
+            "the element unresolved)",
+            default=suggested,
+        ).strip()
+        if response.casefold() == "skip":
+            return None
+        selected_ids = [epd_id.strip() for epd_id in response.split(",") if epd_id.strip()]
+        if (
+            not selected_ids
+            or len(selected_ids) > 8
+            or len(selected_ids) != len(set(selected_ids))
+            or not set(selected_ids).issubset(allowed_ids)
+        ):
+            typer.echo("Choose 1-8 unique IDs from the admissible choices shown above.")
+            suggested = response
+            continue
+        confirmed = ", ".join(selected_ids)
+        if typer.confirm(f"Confirm EPD selection '{confirmed}'?", default=True):
+            return confirmed
+        suggested = confirmed
 
 
 def _print_workflow_summary(audit_records: list[dict[str, Any]]) -> None:
@@ -274,6 +365,7 @@ def _print_agent_activity(audit_records: list[dict[str, Any]]) -> None:
         "interpret": "Material interpretation",
         "match": "EPD admissibility checks",
         "infer": "Analogue inference",
+        "human_review": "Human review decisions",
         "verify": "Assessment verification",
     }
     table = Table(title="Agent Workflow", show_header=True, header_style="bold cyan")
@@ -319,14 +411,24 @@ def _print_material_decisions(portions: list[PortionAssessment]) -> None:
             basis_data.get("epd_id")
             or ", ".join(basis_data.get("analogue_ids", []))
             or basis_data.get("source")
-            or "unresolved"
+            or (
+                "User-supplied"
+                if basis_data.get("kind") == "user_supplied"
+                else "unresolved"
+            )
         )
         table.add_row(
             portion.name or portion.global_id,
             str(portion.portion_index),
             portion.resolved_material,
             factor_basis,
-            str(factor.tier) if factor else "-",
+            (
+                str(factor.tier)
+                if factor and factor.tier is not None
+                else "User-supplied"
+                if factor
+                else "-"
+            ),
             f"{portion.gwp_kgco2e:,.3f}" if portion.gwp_kgco2e is not None else "-",
             "REVIEW" if portion.flagged else "ok",
         )

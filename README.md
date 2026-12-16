@@ -1,6 +1,8 @@
 # CarbonMatchAI
 
-CarbonMatchAI currently provides a command-line IFC import and review stage. It parses IFC data, reports validation results, extracts elements, materials and quantities, and highlights import failure modes. AI suggestions and carbon calculations are not part of this CLI workflow.
+CarbonMatchAI provides CLI workflows and a Streamlit review interface. `assess`
+parses and reviews IFC data without AI suggestions; `analyze` and the GUI run
+agent-assisted material interpretation, EPD matching, and carbon assessment.
 
 The source specification is [docs/CarbonMatchAI_Technical_Specification_v3.docx](docs/CarbonMatchAI_Technical_Specification_v3.docx).
 
@@ -76,6 +78,35 @@ Parse the included Australian office fixture:
 
 The terminal shows the IFC validation ladder, element counts by class, import failure-mode counts, excluded entities, and material portions with their quantity sources and warnings. Use `--out` to save the complete IFC import report as JSON. This command does not create an audit database or calculate GWP.
 
+## Refresh the EPD corpus
+
+The assessment uses `data/epd-index.json` automatically when it exists; otherwise
+it uses the bundled demo corpus. Refresh supported public sources and build the
+local index with:
+
+```powershell
+.\.venv\Scripts\python.exe scripts\refresh_epds.py
+```
+
+By default this crawls up to 10 EPD Australasia search results and fetches up to 25
+valid ÖKOBAUDAT records for `Transportbeton`. To fetch a specific EPD Australasia
+product page instead of crawling search results:
+
+```powershell
+.\.venv\Scripts\python.exe scripts\refresh_epds.py `
+  --sources epd-australasia `
+  --product-url https://epd-australasia.com/epd/adbri-futurecrete-zero/
+```
+
+The refresh command normalizes fetched records and merges them into
+`data/epd-index.json`. You can also pass a corpus explicitly using
+`analyze --epd-corpus path\to\corpus.json`. The bundled fixture is only included
+when explicitly requested with `--include-fixtures`. Review each source's license
+and data-use terms before bulk retrieval or production use. EPD Australasia
+extraction is based on public product-page PDFs and may omit records whose
+required fields cannot be parsed; review the generated warnings/errors report.
+EC3 ingestion is not enabled yet.
+
 ## Run a CLI assessment
 
 The assessment command enables Claude-backed interpretation and analogue selection.
@@ -90,15 +121,51 @@ python -m carbonmatch.cli analyze \
   --debug
 ```
 
-Declared materials go through deterministic EPD admissibility checks. Missing or
-generic material evidence is sent to Claude for interpretation; analogue EPD
-selection runs only when no admissible exact-class EPD exists. Claude receives
-IFC evidence and candidate EPD metadata, but not EPD GWP values. Factor derivation,
+## Run the Streamlit GUI
+
+Set `ANTHROPIC_API_KEY` in the local `.env`, then launch:
+
+```bash
+streamlit run carbonmatch/gui.py
+```
+
+The GUI separates IFC assessment, execution logs, reviewer queues, and results.
+It withholds all element and total GWP calculations until each required material
+and factor decision is resolved. Exact admissible matches count as resolved;
+low-confidence and missing-factor cases must be completed in the review queue.
+If any required review is deferred, no partial GWP values are shown.
+
+GUI workspaces, uploaded IFC/EPD files, review decisions, proxy approvals,
+execution events, agent audit records, and decision-cache entries are persisted
+in SQLite. The default database is `data/carbonmatch.db`; set
+`CARBONMATCH_DB_PATH` to use another location. Workspace IDs in the page URL
+allow reopening a saved workspace, and the sidebar lists existing workspaces.
+The database is local but not encrypted; protect it with normal filesystem
+permissions and include it in backups as appropriate.
+
+Every material is interpreted from its IFC evidence, including declared materials.
+EPD admissibility checks are deterministic; analogue EPD selection runs only when
+no admissible exact-class EPD exists. Claude receives IFC evidence and candidate
+EPD metadata, but not EPD GWP values. Factor derivation,
 confidence intervals, and element calculations remain deterministic. Low-confidence
 or unresolved portions are flagged for technical review.
-Use `--debug` to print the ordered audit trace, including why each agent or rule
-ran, the decision returned, model and prompt identifiers, token usage, and cache
-status. Raw prompts and API keys are never printed.
+During `analyze`, every element is interpreted. If material confidence is below the
+configured threshold, the CLI asks for a material confirmation or correction, or
+lets the user defer the element for review. If an analogue estimate is below its
+confidence threshold, the CLI permits choosing only from admissible EPDs in the
+loaded corpus; it recalculates confidence and leaves the element flagged if the
+threshold still is not met. These prompts are part of `analyze` and require an
+interactive terminal when a review decision is needed.
+If no admissible EPD or analogue exists, `analyze` asks for a separate
+user-supplied GWP factor and unit (with an optional source). The supplied factor
+is included in the calculation and total, reported outside the EPD tiers, and
+flagged for technical review. Skipping it, or having no usable IFC quantity,
+leaves the portion unresolved.
+Use `--debug` to print concise progress lines as stages run; human-review needs
+are labeled `FLAGGED HUMAN_REVIEW_NEEDED`. Raw prompts, detailed agent traces,
+and API keys are not printed.
+The assessment summary displays the corpus path and number of EPD records loaded,
+so you can verify that the refreshed data is being used.
 
 ## Configuration
 
@@ -147,6 +214,8 @@ Data fetch/build utilities are under `scripts/`:
 
 - `scripts/fetch_epd_australasia.py`
 - `scripts/fetch_ec3.py`
+- `scripts/fetch_oekobaudat.py`
+- `scripts/refresh_epds.py`
 - `scripts/build_index.py`
 
 Generated indexes, reports, SQLite databases, virtual environments, caches, and other runtime artifacts belong outside version control and under the ignored `/data/` directory.

@@ -67,7 +67,7 @@ DATA;
 #66=IFCELEMENTQUANTITY('5QtoDoor00000000000001',$,'Qto_DoorBaseQuantities',$,$,(#65));
 #67=IFCRELDEFINESBYPROPERTIES('5RelQtoDoor00000000001',$,$,$,(#60,#61,#62),#66);
 
-/* Window with Generic Material "Default" (Flagged / Tier 4 Fallback) */
+/* Window with Generic Material "Default" (Flagged for material review) */
 #70=IFCWINDOW('6Win000100000000000001',$,'W01 - Glazed Curtain Window','Aluminium Window',$,$,$,$,2.4,1.8,.WINDOW.);
 #71=IFCMATERIAL('Default');
 #72=IFCRELASSOCIATESMATERIAL('6RelMatWin000000000001',$,$,$,(#70),#71);

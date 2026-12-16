@@ -6,7 +6,7 @@ from .schema import EPDRecord
 
 
 class EPDIndex:
-    """In-memory token/similarity index over EPD records (FAISS-compatible interface)."""
+    """Token-overlap retrieval that prioritizes product-specific records."""
 
     def __init__(self, records: list[EPDRecord]) -> None:
         self.records = {r.epd_id: r for r in records}
@@ -26,5 +26,10 @@ class EPDIndex:
                 overlap += 3
             if overlap > 0:
                 scored.append((overlap, rec))
-        scored.sort(key=lambda x: (-x[0], 0 if x[1].tier_type == "product_specific" else 1))
+        scored.sort(
+            key=lambda item: (
+                0 if item[1].tier_type == "product_specific" else 1,
+                -item[0],
+            )
+        )
         return [rec for _, rec in scored[:top_k]]

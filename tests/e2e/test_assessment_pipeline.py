@@ -35,3 +35,19 @@ def test_e2e_sydney_office_assessment():
     assert repeated.total_gwp_kgco2e == summary.total_gwp_kgco2e
     assert repeated.tier_counts == summary.tier_counts
     assert any(rec["agent"] == "verify" for rec in repeated.audit_records)
+
+
+def test_assessment_emits_live_progress_for_shared_pipeline_stages():
+    sample_ifc = cfg.fixtures_dir / "sydney_office_sample.ifc"
+    events = []
+
+    run_assessment(sample_ifc, progress_callback=events.append)
+
+    assert [(event.phase, event.stage) for event in events] == [
+        ("started", "IFC_IMPORT"),
+        ("completed", "IFC_IMPORT"),
+        ("started", "EPD_LOAD"),
+        ("completed", "EPD_LOAD"),
+        ("started", "VERIFY"),
+        ("completed", "VERIFY"),
+    ]

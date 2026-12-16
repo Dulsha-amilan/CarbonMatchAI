@@ -2,9 +2,20 @@ import json
 
 from typer.testing import CliRunner
 
-from carbonmatch.cli import analysis_app, app
+from carbonmatch.cli import (
+    _prompt_for_human_review,
+    analysis_app,
+    app,
+)
 from carbonmatch.config import cfg
-from carbonmatch.orchestrate import AssessmentSummary, PortionAssessment
+from carbonmatch.epd.schema import EPDRecord
+from carbonmatch.orchestrate import (
+    AssessmentSummary,
+    ManualFactorInput,
+    PortionAssessment,
+    ReviewRequest,
+    WorkflowProgress,
+)
 
 
 def test_cli_displays_ifc_import_tables_and_exports_report(tmp_path):
@@ -53,6 +64,8 @@ def test_analyze_cli_displays_agent_activity(monkeypatch, tmp_path):
         model_hash="fixture",
         file_name="model.ifc",
         schema_version="IFC4",
+        epd_corpus_path="data/epd-index.json",
+        epd_record_count=25,
         total_elements=1,
         total_portions=1,
         total_gwp_kgco2e=0.0,
@@ -112,20 +125,212 @@ def test_analyze_cli_displays_agent_activity(monkeypatch, tmp_path):
             },
         ],
     )
-    monkeypatch.setattr("carbonmatch.cli.run_assessment", lambda *args, **kwargs: summary)
+    def fake_assessment(*args, progress_callback, **kwargs):
+        assert progress_callback is not None
+        progress_callback(
+            WorkflowProgress(
+                phase="started",
+                stage="MATCH",
+                target="element-1#0",
+                detail="Checking EPD admissibility",
+                model_id="deterministic-rules-v1",
+            )
+        )
+        progress_callback(
+            WorkflowProgress(
+                phase="completed",
+                stage="MATCH",
+                target="element-1#0",
+                detail="Accepted EPD-TEST-1",
+                model_id="deterministic-rules-v1",
+            )
+        )
+        progress_callback(
+            WorkflowProgress(
+                phase="started",
+                stage="HUMAN_REVIEW",
+                target="element-1#0",
+                detail="No admissible analogue EPDs are available",
+                model_id="interactive-cli",
+            )
+        )
+        return summary
+
+    monkeypatch.setattr("carbonmatch.cli.run_assessment", fake_assessment)
 
     result = CliRunner().invoke(
         analysis_app, [str(tmp_path / "model.ifc"), "--debug"]
     )
 
     assert result.exit_code == 0, result.output
+    assert "=== Live analysis progress ===" in result.output
+    assert "START MATCH | deterministic-rules-v1" in result.output
+    assert "DONE MATCH | deterministic-rules-v1" in result.output
+    assert "FLAGGED HUMAN_REVIEW_NEEDED | interactive-cli" in result.output
+    assert "START HUMAN_REVIEW" not in result.output
+    assert result.output.index("DONE MATCH") < result.output.index("=== CarbonMatchAI Assessment")
     assert "Agent Workflow" in result.output
     assert "Claude inference 1 call(s) [claude-opus-5-5]" in result.output
     assert "deterministic EPD match 1 evaluation(s)" in result.output
     assert "Material Decisions" in result.output
-    assert "Debug: Ordered agent and rule trace" in result.output
-    assert "Purpose: Select admissible analogue EPD IDs" in result.output
-    assert '"EPD-TEST-1"' in result.output
-    assert "cache hit: False" in result.output
-    assert "Material class: clay_brick" in result.output
-    assert "normalized from declared IFC material 'Clay Brick'" in result.output
+    assert "Debug: Ordered agent and rule trace" not in result.output
+
+
+def test_missing_epd_uses_a_distinct_manual_factor_prompt(monkeypatch, capsys):
+    responses = iter(["m3", "12.5", "Reviewer reference"])
+    monkeypatch.setattr(
+        "carbonmatch.cli.typer.prompt",
+        lambda *args, **kwargs: next(responses),
+    )
+    monkeypatch.setattr("carbonmatch.cli.typer.confirm", lambda *args, **kwargs: True)
+
+    answer = _prompt_for_human_review(
+        ReviewRequest(
+            kind="manual_factor",
+            target="wall-1#0",
+            suggested_value="",
+            reason="No admissible EPDs are available.",
+            available_units=("m3", "m2"),
+        )
+    )
+    output = capsys.readouterr().out
+
+    assert answer == ManualFactorInput(
+        value=12.5,
+        unit="m3",
+        source="Reviewer reference",
+    )
+    assert "No admissible EPD found: enter a GWP factor" in output
+    assert "Reviewer input" not in output
+
+
+def test_analyze_cli_passes_selected_epd_corpus(monkeypatch, tmp_path):
+    observed = {}
+
+    def fake_assessment(
+        ifc_path,
+        *,
+        epd_path,
+        db_path,
+        agents_enabled,
+        progress_callback,
+        human_review_callback,
+    ):
+        observed["epd_path"] = epd_path
+        observed["db_path"] = db_path
+        observed["agents_enabled"] = agents_enabled
+        observed["progress_callback"] = progress_callback
+        observed["human_review_callback"] = human_review_callback is not None
+        return AssessmentSummary(
+            assessment_id="ASM-TEST",
+            model_hash="fixture",
+            file_name="model.ifc",
+            schema_version="IFC4",
+            epd_corpus_path=str(epd_path),
+            epd_record_count=1,
+            total_elements=0,
+            total_portions=0,
+            total_gwp_kgco2e=None,
+            tier_counts={"1": 0, "2": 0, "3": 0, "4": 0, "unresolved": 0},
+            tier_gwp={"1": None, "2": None, "3": None, "4": None},
+            cache_stats={"hits": 0, "misses": 0},
+            total_tokens_in=0,
+            total_tokens_out=0,
+            total_cost_usd=0.0,
+            intake_steps=[],
+            intake_warnings=[],
+            excluded_counts={},
+            failure_modes={},
+            portions=[],
+            audit_records=[],
+        )
+
+    monkeypatch.setattr("carbonmatch.cli.run_assessment", fake_assessment)
+    corpus = tmp_path / "live-corpus.json"
+    result = CliRunner().invoke(
+        analysis_app,
+        [str(tmp_path / "model.ifc"), "--epd-corpus", str(corpus)],
+    )
+
+    assert result.exit_code == 0, result.output
+    assert observed == {
+        "epd_path": corpus,
+        "db_path": cfg.db_path,
+        "agents_enabled": True,
+        "progress_callback": None,
+        "human_review_callback": not None,
+    }
+
+
+def test_analyze_cli_prompts_for_low_confidence_material_correction(monkeypatch, tmp_path):
+    observed = {}
+
+    def fake_assessment(*args, human_review_callback, **kwargs):
+        observed["material"] = human_review_callback(
+            ReviewRequest(
+                kind="material_class",
+                target="wall-1#0",
+                suggested_value="unknown_material",
+                confidence=0.3,
+                reason="Material confidence is below the required threshold.",
+            )
+        )
+        raise RuntimeError("stop after review")
+
+    monkeypatch.setattr("carbonmatch.cli.run_assessment", fake_assessment)
+    result = CliRunner().invoke(
+        analysis_app,
+        [str(tmp_path / "model.ifc")],
+        input="concrete_32mpa\ny\n",
+    )
+
+    assert result.exit_code == 1
+    assert observed["material"] == "concrete_32mpa"
+    assert "Confirm material class 'concrete_32mpa'?" in result.output
+
+
+def test_analyze_cli_reprompts_for_invalid_or_unconfirmed_epd_choice(
+    monkeypatch, tmp_path
+):
+    candidate_ids = ("EPD-1", "EPD-2")
+    candidates = tuple(
+        EPDRecord(
+            epd_id=epd_id,
+            name=f"Concrete product {epd_id}",
+            material_class="concrete",
+            tier_type="product_specific",
+            pcr="EN 15804+A2",
+            declared_unit="m3",
+            modules=["A1", "A2", "A3"],
+            gwp_total=100.0,
+            valid_until="2030-01-01",
+            source="Test source",
+        )
+        for epd_id in candidate_ids
+    )
+    observed = {}
+
+    def fake_assessment(*args, human_review_callback, **kwargs):
+        observed["selection"] = human_review_callback(
+            ReviewRequest(
+                kind="analogue_epds",
+                target="beam-1#0",
+                suggested_value="EPD-1, EPD-2",
+                reason="The estimate is below the confidence threshold.",
+                confidence=0.4,
+                candidates=candidates,
+            )
+        )
+        raise RuntimeError("stop after review")
+
+    monkeypatch.setattr("carbonmatch.cli.run_assessment", fake_assessment)
+    result = CliRunner().invoke(
+        analysis_app,
+        [str(tmp_path / "model.ifc")],
+        input="INVALID\nEPD-2\nn\nEPD-1\ny\n",
+    )
+
+    assert result.exit_code == 1
+    assert observed["selection"] == "EPD-1"
+    assert "Choose 1-8 unique IDs from the admissible choices" in result.output
+    assert "Confirm EPD selection 'EPD-2'?" in result.output

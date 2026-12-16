@@ -43,7 +43,7 @@ class VerificationResult(BaseModel):
 
 
 class DeclaredBasis(BaseModel):
-    kind: Literal["declared", "national_default"]
+    kind: Literal["declared"]
     epd_id: str | None = None
     source: str
     checks_passed: list[str] = []
@@ -60,10 +60,16 @@ class EstimatedBasis(BaseModel):
     rationale: str
 
 
+class UserSuppliedBasis(BaseModel):
+    kind: Literal["user_supplied"] = "user_supplied"
+    source: str | None = None
+    rationale: str
+
+
 class AssignedFactor(BaseModel):
     indicator: Literal["GWP_total"] = "GWP_total"
-    value: float  # Written by deterministic code ONLY
+    value: float
     unit: str
-    tier: Literal[1, 2, 3, 4]
-    basis: DeclaredBasis | EstimatedBasis
+    tier: Literal[1, 2, 3] | None
+    basis: DeclaredBasis | EstimatedBasis | UserSuppliedBasis
     interval: tuple[float, float] | None = None

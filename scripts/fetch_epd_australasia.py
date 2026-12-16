@@ -79,6 +79,13 @@ def extract_downloads_from_product_html(html: str, base_url: str) -> list[dict[s
     return results
 
 
+def extract_product_name_from_html(html: str) -> str:
+    """Extract the product heading without mistaking a registration link for its name."""
+    soup = BeautifulSoup(html, "html.parser")
+    heading = soup.find("h1")
+    return " ".join(heading.get_text(" ", strip=True).split()) if heading else ""
+
+
 def parse_epd_pdf(pdf_path: Path, epd_id_hint: str = "", product_name_hint: str = "") -> tuple[EPDRecord | None, list[str]]:
     """Parse an EPD Australasia PDF into an EPDRecord using pdfplumber.
 
@@ -111,12 +118,13 @@ def parse_epd_pdf(pdf_path: Path, epd_id_hint: str = "", product_name_hint: str 
     if m_valid:
         valid_until = normalize_valid_until(m_valid.group(1))
     else:
-        valid_until = "2099-12-31"
         warnings.append(f"{epd_id}: valid_until not found in PDF text")
 
     # PCR
     m_pcr = re.search(r"(PCR\s*\d{4}:\d+[^\n]{0,60}|EN\s*15804\+A2[^\n]{0,60})", full_text, re.IGNORECASE)
-    pcr = m_pcr.group(1).strip() if m_pcr else "EN 15804+A2 / PCR 2019:14 Construction products"
+    pcr = m_pcr.group(1).strip() if m_pcr else ""
+    if not m_pcr:
+        warnings.append(f"{epd_id}: PCR not found in PDF text")
 
     # Declared unit
     m_unit = re.search(
@@ -124,9 +132,12 @@ def parse_epd_pdf(pdf_path: Path, epd_id_hint: str = "", product_name_hint: str 
         full_text,
         re.IGNORECASE,
     )
-    declared_unit = normalize_unit(m_unit.group(1) if m_unit else "m3")
+    declared_unit = normalize_unit(m_unit.group(1)) if m_unit else ""
     if not m_unit:
-        warnings.append(f"{epd_id}: declared_unit not explicitly matched; defaulted to 'm3'")
+        warnings.append(f"{epd_id}: declared_unit not explicitly matched")
+
+    if not (m_valid and m_pcr and m_unit):
+        return None, warnings
 
     # GWP values (look for GWP-total / GWP-fossil / GWP-biogenic / GWP-luluc lines)
     def _find_gwp(pattern: str) -> float | None:
@@ -242,6 +253,7 @@ def main() -> int:
                 try:
                     resp = client.get(url)
                     resp.raise_for_status()
+                    product_name = extract_product_name_from_html(resp.text)
                     downloads = extract_downloads_from_product_html(resp.text, base_url=url)
                     if not downloads:
                         warnings.append(f"{url}: no PDF download links found")
@@ -253,7 +265,7 @@ def main() -> int:
                             rec, pdf_warnings = parse_epd_pdf(
                                 pdf_path,
                                 epd_id_hint=item["epd_id"],
-                                product_name_hint=item["label"],
+                                product_name_hint=product_name,
                             )
                             warnings.extend(pdf_warnings)
                             if rec is not None:

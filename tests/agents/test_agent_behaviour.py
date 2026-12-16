@@ -9,6 +9,7 @@ from carbonmatch.agents.loop import AgentRunResult, NumericLeak, validate_respon
 from carbonmatch.agents.match import match_element
 from carbonmatch.agents.schemas import EstimateDecision, InterpretedElement
 from carbonmatch.agents.verify import verify_results
+from carbonmatch.config import cfg
 from carbonmatch.epd.index import EPDIndex
 from carbonmatch.epd.loader import load_epd_corpus
 from carbonmatch.ifc.evidence import ElementRecord, EvidenceBundle
@@ -60,7 +61,7 @@ def test_interpret_agent_sends_ifc_evidence_and_returns_typed_decision(monkeypat
 
 def test_inference_only_exposes_admissible_epd_metadata_and_checks_selected_ids(monkeypatch):
     quantity = Quantity(value=1.0, unit="m3", source="geometry", net_or_gross="net")
-    index = EPDIndex(load_epd_corpus())
+    index = EPDIndex(load_epd_corpus(cfg.fixtures_dir / "epd_corpus.json"))
     expected = EstimateDecision(
         analogue_ids=["EPD-EC3-00701"],
         method="nearest_by_composition",
@@ -99,7 +100,9 @@ def test_inference_rejects_epd_ids_outside_candidate_set(monkeypatch):
 
     monkeypatch.setattr("carbonmatch.agents.infer.run_agent", fake_run_agent)
     with pytest.raises(ValueError, match="unknown EPD IDs"):
-        infer_factor("concrete_40mpa", {"volume": quantity}, EPDIndex(load_epd_corpus()))
+        infer_factor(        "concrete_40mpa",
+        {"volume": quantity},
+        EPDIndex(load_epd_corpus(cfg.fixtures_dir / "epd_corpus.json")),)
 
 
 def test_match_uses_deterministic_admissibility_rules():
@@ -111,7 +114,11 @@ def test_match_uses_deterministic_admissibility_rules():
     )
 
     normalized_material = _normalize_material_key("Concrete 32 MPa")
-    result, rejected = match_element(record, normalized_material, EPDIndex(load_epd_corpus()))
+    result, rejected = match_element(
+        record,
+        normalized_material,
+        EPDIndex(load_epd_corpus(cfg.fixtures_dir / "epd_corpus.json")),
+    )
 
     assert normalized_material == "concrete_32mpa"
     assert result.decision.epd_id == "EPD-AU-00101"

@@ -18,7 +18,10 @@ def verify_results(assessed_portions: list[dict[str, Any]]) -> AgentRunResult:
         if item.get("always_flag"):
             flagged.append(key)
             reasons[key] = "IfcBuildingElementProxy requires technical review"
-        elif item.get("tier") is None or item.get("tier") == 4:
+        elif item.get("factor_basis_kind") == "user_supplied":
+            flagged.append(key)
+            reasons[key] = "User-supplied factor requires technical review"
+        elif item.get("tier") is None:
             flagged.append(key)
             if item.get("resolved_material") == "unknown_material":
                 reasons[key] = "Material is unresolved; assign or verify it before assessment"
