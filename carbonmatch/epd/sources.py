@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass
-from typing import Iterable
 
 
 @dataclass(frozen=True)
@@ -24,6 +24,11 @@ EPD_SOURCES: tuple[EPDSource, ...] = (
         name="ec3",
         base_url="https://buildingtransparency.org/ec3/",
         jurisdiction="Global",
+    ),
+    EPDSource(
+        name="oekobaudat",
+        base_url="https://oekobaudat.de/OEKOBAU.DAT/",
+        jurisdiction="DE/EU",
     ),
 )
 
