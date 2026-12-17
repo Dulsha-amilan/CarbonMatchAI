@@ -909,9 +909,13 @@ def _refresh_epd_corpus(store: SQLiteWorkspaceStore) -> bool:
             if completed.stdout:
                 st.caption(completed.stdout[-2000:])
             return True
+        except subprocess.CalledProcessError as exc:
+            status.update(label="EPD refresh failed", state="error")
+            details = (exc.stderr or exc.stdout or "").strip()
+            st.error(f"{exc}\n\n{details[-2000:]}" if details else str(exc))
+            return False
         except (
             subprocess.TimeoutExpired,
-            subprocess.CalledProcessError,
             OSError,
             ValueError,
             json.JSONDecodeError,
