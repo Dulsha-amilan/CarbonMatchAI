@@ -27,6 +27,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
+from carbonmatch.agents.loop import reset_stream_listener, set_stream_listener
 from carbonmatch.config import cfg
 from carbonmatch.epd.loader import load_epd_corpus, resolve_epd_corpus_path
 from carbonmatch.epd.schema import EPDRecord
@@ -507,6 +508,11 @@ class _AssessmentJob:
     summary: AssessmentSummary | None = None
     error: str | None = None
     synced: bool = False
+    active_agent: str = ""
+    active_model: str = ""
+    active_is_llm: bool = False
+    thinking_text: str = ""
+    stream_text: str = ""
     lock: threading.Lock = field(default_factory=threading.Lock)
 
 
@@ -555,7 +561,7 @@ def _sync_background_job() -> None:
         job.synced = True
 
 
-@st.fragment(run_every=1.0)
+@st.fragment(run_every=0.5)
 def _render_running_job_fragment(workspace_id: str) -> None:
     job = _get_job(workspace_id)
     if job is None:
@@ -566,11 +572,52 @@ def _render_running_job_fragment(workspace_id: str) -> None:
         text = job.progress_text
         events_snapshot = list(job.events)
         synced = job.synced
+        agent = job.active_agent
+        model = job.active_model
+        is_llm = job.active_is_llm
+        thinking = job.thinking_text
+        stream = job.stream_text
 
     if status == "running":
         st.progress(min(1.0, max(0.0, pct)), text=text[:140])
         if events_snapshot:
             _render_current_execution(events_snapshot)
+        if agent:
+            if thinking:
+                kind_label = "Thinking"
+                body_text = thinking
+            elif stream:
+                kind_label = "Streaming output" if is_llm else "Result"
+                body_text = stream
+            elif is_llm:
+                kind_label = "Calling"
+                body_text = "Waiting for agent response..."
+            elif model == "deterministic-rules-v1":
+                kind_label = "Rules"
+                body_text = "Evaluating deterministic EPD admissibility rules..."
+            else:
+                kind_label = "Processing"
+                body_text = "Checking cache and IFC evidence..."
+            header_badge = _badge_html(
+                f"Agent: {agent}" if is_llm else f"Stage: {agent}",
+                "info" if is_llm else "neutral",
+            )
+            model_pill = _badge_html(model, "neutral") if model else ""
+            st.markdown(
+                f"""
+                <div style="margin:6px 0 12px 0;padding:10px 14px;border:1px solid #cbd5e1;border-radius:10px;background:#f8fafc;">
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">
+                        <div style="display:flex;align-items:center;gap:8px;">
+                            {header_badge}
+                            <span style="font-size:12px;font-weight:600;color:#475569;">{_esc(kind_label)}</span>
+                        </div>
+                        {model_pill}
+                    </div>
+                    <div style="max-height:140px;overflow-y:auto;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;line-height:1.45;color:#1e293b;white-space:pre-wrap;word-break:break-word;">{_esc(body_text[-1500:])}</div>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
     elif not synced:
         st.rerun(scope="app")
 
@@ -667,7 +714,41 @@ def _run_assessment_pass(store: SQLiteWorkspaceStore) -> None:
             thread_store.append_event(workspace_id, run_id, event_record)
             with job.lock:
                 job.events.append(event_record)
+                if event.phase == "started" and event.stage in (
+                    "INTERPRET",
+                    "MATCH",
+                    "INFER",
+                    "CALCULATE",
+                ):
+                    job.active_agent = event.stage
+                    job.active_model = event.model_id or ""
+                    job.active_is_llm = False
+                    job.thinking_text = ""
+                    job.stream_text = ""
+                elif (
+                    event.phase == "completed"
+                    and event.stage in ("INTERPRET", "MATCH", "INFER", "CALCULATE")
+                    and not job.thinking_text
+                    and not job.stream_text
+                ):
+                    cache_note = " (cached)" if event.cache_hit else ""
+                    job.stream_text = f"{event.detail}{cache_note}"
                 _update_job_progress(event)
+
+        def stream_listener(
+            agent_name: str, model_id: str, kind: str, chunk: str
+        ) -> None:
+            with job.lock:
+                if kind == "start":
+                    job.active_agent = agent_name.upper()
+                    job.active_model = model_id
+                    job.active_is_llm = True
+                    job.thinking_text = ""
+                    job.stream_text = ""
+                elif kind == "thinking":
+                    job.thinking_text += chunk
+                elif kind == "text":
+                    job.stream_text += chunk
 
         def human_review_callback(
             request: ReviewRequest,
@@ -685,6 +766,7 @@ def _run_assessment_pass(store: SQLiteWorkspaceStore) -> None:
             )
             return None
 
+        token = set_stream_listener(stream_listener)
         try:
             with tempfile.TemporaryDirectory(prefix="carbonmatch-gui-") as directory:
                 root = Path(directory)
@@ -711,6 +793,8 @@ def _run_assessment_pass(store: SQLiteWorkspaceStore) -> None:
                 job.error = str(exc)
                 job.status = "error"
             return
+        finally:
+            reset_stream_listener(token)
 
         portions_by_target = {
             f"{portion.global_id}#{portion.portion_index}": portion
