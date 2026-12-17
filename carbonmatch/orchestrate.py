@@ -41,6 +41,7 @@ from carbonmatch.epd import (
     resolve_epd_corpus_path,
 )
 from carbonmatch.ifc import ElementRecord, ImportReport, import_ifc
+from carbonmatch.persistence import SQLiteWorkspaceStore
 from carbonmatch.rules import assign_tier_from_epd, convert_quantity_to_declared_unit
 
 
@@ -258,6 +259,15 @@ def run_assessment(
         f"Loading {corpus_path}",
     )
     epd_corpus = load_epd_corpus(corpus_path)
+    if db_path is not None:
+        SQLiteWorkspaceStore(db_path).save_epd_corpus(
+            None,
+            source_name=str(corpus_path),
+            records=[
+                record.model_dump(mode="json")
+                for record in epd_corpus
+            ],
+        )
     corpus_fingerprint = sha256(
         json.dumps(
             [record.model_dump(mode="json") for record in epd_corpus],
@@ -304,11 +314,13 @@ def run_assessment(
             _, interpret_prompt_version = load_prompt("interpret")
             interpret_model_id = cfg.model_for("interpret")
             target = f"{rec.global_id}#{rec.portion_index}"
+            elem_label = rec.evidence.name or rec.ifc_class
+            mat_hint = f" · declared: {rec.declared_material}" if rec.declared_material else ""
             report_progress(
                 "started",
                 "INTERPRET",
                 target,
-                "Interpreting material from all available IFC evidence",
+                f"Identifying material for {elem_label} ({rec.ifc_class}{mat_hint})",
                 model_id=interpret_model_id,
             )
             interpret_key = cache_key(
@@ -475,7 +487,7 @@ def run_assessment(
                 "started",
                 "MATCH",
                 target,
-                "Checking EPD admissibility",
+                f"Searching EPD for {resolved_mat} ({_format_qty(rec)})",
                 model_id=match_model_id,
             )
             mkey = cache_key(
@@ -594,7 +606,7 @@ def run_assessment(
                     "started",
                     "INFER",
                     target,
-                    "Selecting analogue EPDs and estimation method",
+                    f"Searching analogue EPDs for {resolved_mat} ({_format_qty(rec)})",
                     model_id=infer_model_id,
                 )
                 candidate_records = admissible_analogue_candidates(

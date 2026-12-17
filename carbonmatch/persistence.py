@@ -7,6 +7,7 @@ import sqlite3
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime
+from hashlib import sha256
 from pathlib import Path
 from typing import Any
 
@@ -60,6 +61,39 @@ class SQLiteWorkspaceStore:
                     PRIMARY KEY (workspace_id, review_key, state_type),
                     FOREIGN KEY (workspace_id)
                         REFERENCES gui_workspaces(workspace_id)
+                );
+                CREATE TABLE IF NOT EXISTS epd_corpora (
+                    corpus_hash TEXT PRIMARY KEY,
+                    source_name TEXT NOT NULL,
+                    corpus_json TEXT NOT NULL,
+                    record_count INTEGER NOT NULL,
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS epd_records (
+                    corpus_hash TEXT NOT NULL,
+                    epd_id TEXT NOT NULL,
+                    name TEXT NOT NULL,
+                    material_class TEXT NOT NULL,
+                    tier_type TEXT NOT NULL,
+                    declared_unit TEXT NOT NULL,
+                    gwp_total REAL NOT NULL,
+                    valid_until TEXT NOT NULL,
+                    country TEXT NOT NULL,
+                    source TEXT NOT NULL,
+                    record_json TEXT NOT NULL,
+                    PRIMARY KEY (corpus_hash, epd_id),
+                    FOREIGN KEY (corpus_hash)
+                        REFERENCES epd_corpora(corpus_hash)
+                );
+                CREATE TABLE IF NOT EXISTS workspace_epd_corpora (
+                    workspace_id TEXT NOT NULL,
+                    corpus_hash TEXT NOT NULL,
+                    PRIMARY KEY (workspace_id, corpus_hash),
+                    FOREIGN KEY (workspace_id)
+                        REFERENCES gui_workspaces(workspace_id),
+                    FOREIGN KEY (corpus_hash)
+                        REFERENCES epd_corpora(corpus_hash)
                 );
                 """
             )
@@ -178,6 +212,107 @@ class SQLiteWorkspaceStore:
                     ),
                 )
         return changed
+
+    def save_epd_corpus(
+        self,
+        workspace_id: str | None,
+        *,
+        source_name: str,
+        records: list[dict[str, Any]],
+    ) -> str:
+        """Persist a complete normalized EPD corpus and link it to a workspace."""
+        corpus_json = json.dumps(
+            records,
+            ensure_ascii=False,
+            sort_keys=True,
+            separators=(",", ":"),
+            allow_nan=False,
+        )
+        corpus_hash = sha256(corpus_json.encode("utf-8")).hexdigest()
+        now = self._now()
+        with self._connection() as conn:
+            conn.execute(
+                """
+                INSERT INTO epd_corpora (
+                    corpus_hash, source_name, corpus_json, record_count,
+                    created_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?)
+                ON CONFLICT(corpus_hash) DO UPDATE SET
+                    source_name = excluded.source_name,
+                    corpus_json = excluded.corpus_json,
+                    record_count = excluded.record_count,
+                    updated_at = excluded.updated_at
+                """,
+                (corpus_hash, source_name, corpus_json, len(records), now, now),
+            )
+            conn.execute(
+                "DELETE FROM epd_records WHERE corpus_hash = ?",
+                (corpus_hash,),
+            )
+            conn.executemany(
+                """
+                INSERT INTO epd_records (
+                    corpus_hash, epd_id, name, material_class, tier_type,
+                    declared_unit, gwp_total, valid_until, country, source,
+                    record_json
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                [
+                    (
+                        corpus_hash,
+                        record["epd_id"],
+                        record["name"],
+                        record["material_class"],
+                        record["tier_type"],
+                        record["declared_unit"],
+                        record["gwp_total"],
+                        record["valid_until"],
+                        record.get("country", "AU"),
+                        record.get("source", ""),
+                        json.dumps(record, ensure_ascii=False, allow_nan=False),
+                    )
+                    for record in records
+                ],
+            )
+            if workspace_id is not None:
+                conn.execute(
+                    """
+                    INSERT OR IGNORE INTO workspace_epd_corpora (
+                        workspace_id, corpus_hash
+                    ) VALUES (?, ?)
+                    """,
+                    (workspace_id, corpus_hash),
+                )
+                conn.execute(
+                    "UPDATE gui_workspaces SET updated_at = ? WHERE workspace_id = ?",
+                    (now, workspace_id),
+                )
+        return corpus_hash
+
+    def list_epd_records(self, corpus_hash: str) -> list[dict[str, Any]]:
+        with self._connection() as conn:
+            rows = conn.execute(
+                """
+                SELECT record_json
+                FROM epd_records
+                WHERE corpus_hash = ?
+                ORDER BY epd_id
+                """,
+                (corpus_hash,),
+            ).fetchall()
+        return [json.loads(row["record_json"]) for row in rows]
+
+    def list_epd_corpora(self) -> list[dict[str, Any]]:
+        with self._connection() as conn:
+            rows = conn.execute(
+                """
+                SELECT c.corpus_hash, c.source_name, c.record_count,
+                       c.created_at, c.updated_at
+                FROM epd_corpora c
+                ORDER BY c.updated_at DESC
+                """
+            ).fetchall()
+        return [dict(row) for row in rows]
 
     def start_run(self, workspace_id: str, run_id: str) -> None:
         now = self._now()

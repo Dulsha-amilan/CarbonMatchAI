@@ -135,11 +135,22 @@ and factor decision is resolved. Exact admissible matches count as resolved;
 low-confidence and missing-factor cases must be completed in the review queue.
 If any required review is deferred, no partial GWP values are shown.
 
-GUI workspaces, uploaded IFC/EPD files, review decisions, proxy approvals,
+The **EPD Library** page browses records stored in SQLite by corpus, EPD ID,
+product name, material class, country, and source. It provides a live refresh
+action for the currently supported EPD Australasia and ÖKOBAUDAT sources.
+Refresh output builds `data/epd-index.json` and saves its normalized records to
+SQLite. EC3 refresh is not available until API credentials and request rules are
+configured.
+
+GUI workspaces, uploaded IFC files, review decisions, proxy approvals,
 execution events, agent audit records, and decision-cache entries are persisted
 in SQLite. The default database is `data/carbonmatch.db`; set
 `CARBONMATCH_DB_PATH` to use another location. Workspace IDs in the page URL
 allow reopening a saved workspace, and the sidebar lists existing workspaces.
+EPD corpora are stored as complete JSON plus normalized queryable records in
+`epd_corpora` and `epd_records`; GUI workspaces link their active corpus through
+`workspace_epd_corpora`. CLI assessments also persist the loaded corpus when
+`db_path` is enabled.
 The database is local but not encrypted; protect it with normal filesystem
 permissions and include it in backups as appropriate.
 
@@ -149,6 +160,7 @@ no admissible exact-class EPD exists. Claude receives IFC evidence and candidate
 EPD metadata, but not EPD GWP values. Factor derivation,
 confidence intervals, and element calculations remain deterministic. Low-confidence
 or unresolved portions are flagged for technical review.
+
 During `analyze`, every element is interpreted. If material confidence is below the
 configured threshold, the CLI asks for a material confirmation or correction, or
 lets the user defer the element for review. If an analogue estimate is below its

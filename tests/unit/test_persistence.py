@@ -70,3 +70,33 @@ def test_decision_cache_persists_entries_and_keys_include_context(tmp_path):
     second_cache = DecisionCache(database)
     assert second_cache.get(key) == {"decision": {"epd_id": "EPD-1"}}
     assert second_cache.get(other_corpus_key) is None
+
+
+def test_epd_corpus_and_normalized_records_are_persisted(tmp_path):
+    database = tmp_path / "carbonmatch.db"
+    store = SQLiteWorkspaceStore(database)
+    store.create_workspace("workspace-1")
+    record = {
+        "epd_id": "EPD-CONCRETE-1",
+        "name": "Concrete product",
+        "material_class": "concrete",
+        "tier_type": "product_specific",
+        "pcr": "EN 15804+A2",
+        "declared_unit": "m3",
+        "density_kg_m3": 2400.0,
+        "thickness_m": None,
+        "modules": ["A1", "A2", "A3"],
+        "gwp_total": 320.5,
+        "valid_until": "2030-12-31",
+        "country": "AU",
+        "source": "Test source",
+    }
+
+    corpus_hash = store.save_epd_corpus(
+        "workspace-1",
+        source_name="test-corpus.json",
+        records=[record],
+    )
+    reopened = SQLiteWorkspaceStore(database)
+
+    assert reopened.list_epd_records(corpus_hash) == [record]
