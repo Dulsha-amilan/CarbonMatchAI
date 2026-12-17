@@ -1920,7 +1920,10 @@ def main() -> None:
         html, body, [class*="css"] {
             font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
         }
-        [data-testid="stAppViewContainer"],
+        [data-testid="stAppViewContainer"] {
+            background: #f3f6f8;
+            color: #0f172a;
+        }
         [data-testid="stMain"] {
             background: #f3f6f8;
             color: #0f172a;
@@ -1929,23 +1932,24 @@ def main() -> None:
             scrollbar-width: auto;
             scrollbar-color: #94a3b8 #e2e8f0;
         }
-        [data-testid="stAppViewContainer"]::-webkit-scrollbar,
         [data-testid="stMain"]::-webkit-scrollbar {
             width: 10px;
             height: 10px;
         }
-        [data-testid="stAppViewContainer"]::-webkit-scrollbar-track,
         [data-testid="stMain"]::-webkit-scrollbar-track {
             background: #e2e8f0;
         }
-        [data-testid="stAppViewContainer"]::-webkit-scrollbar-thumb,
         [data-testid="stMain"]::-webkit-scrollbar-thumb {
             background: #94a3b8;
             border-radius: 5px;
         }
-        [data-testid="stAppViewContainer"]::-webkit-scrollbar-thumb:hover,
         [data-testid="stMain"]::-webkit-scrollbar-thumb:hover {
             background: #64748b;
+        }
+        [data-testid="stExpandSidebarButton"],
+        [data-testid="collapsedControl"] {
+            visibility: visible !important;
+            color: #0f172a !important;
         }
         [data-testid="stSidebar"] {
             min-width: 268px;
