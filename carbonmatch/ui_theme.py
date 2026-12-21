@@ -4,10 +4,14 @@ from __future__ import annotations
 
 import base64
 import html
+import math
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Any
+from typing import Any, TypeVar
 
 import streamlit as st
+
+T = TypeVar("T")
 
 LOGO_PATH = Path(__file__).resolve().parent / "assets" / "logo.jpg"
 
@@ -155,6 +159,92 @@ def render_sidebar_brand() -> None:
         """,
         unsafe_allow_html=True,
     )
+
+
+def paginate_items(
+    items: Sequence[T],
+    key_prefix: str,
+    *,
+    default_page_size: int = 15,
+    page_sizes: tuple[int, ...] = (10, 15, 25, 50, 100),
+    item_label: str = "items",
+) -> tuple[list[T], int]:
+    """Slice a sequence for the current page and render compact pagination controls."""
+    total = len(items)
+    if total == 0:
+        return [], 0
+
+    size_key = f"_pg_{key_prefix}_size"
+    page_key = f"_pg_{key_prefix}_page"
+    if size_key not in st.session_state:
+        st.session_state[size_key] = default_page_size
+    if page_key not in st.session_state:
+        st.session_state[page_key] = 1
+
+    page_size = int(st.session_state[size_key])
+    total_pages = max(1, math.ceil(total / page_size))
+    current_page = min(max(1, int(st.session_state[page_key])), total_pages)
+    st.session_state[page_key] = current_page
+
+    start = (current_page - 1) * page_size
+    end = min(start + page_size, total)
+    sliced = list(items[start:end])
+
+    with st.container(key=f"pg-bar-{key_prefix}"):
+        info_col, size_col, prev_col, num_col, next_col = st.columns(
+            [3.2, 1.05, 0.75, 1.05, 0.75],
+            gap="small",
+            vertical_alignment="center",
+        )
+        info_col.markdown(
+            f'<div style="font-size:13px;color:#475569;font-weight:500;line-height:36px;">'
+            f'Showing <strong style="color:#0F172A;font-weight:700;">{start + 1}–{end}</strong> '
+            f'of <strong style="color:#0F172A;font-weight:700;">{total:,}</strong> {esc(item_label)}'
+            f"</div>",
+            unsafe_allow_html=True,
+        )
+        selected_size = size_col.selectbox(
+            "Rows per page",
+            options=list(page_sizes),
+            index=list(page_sizes).index(page_size) if page_size in page_sizes else 0,
+            key=f"{size_key}_select",
+            label_visibility="collapsed",
+            format_func=lambda n: f"{n} / page",
+        )
+        if selected_size != page_size:
+            st.session_state[size_key] = selected_size
+            st.session_state[page_key] = 1
+            st.rerun()
+
+        if prev_col.button(
+            "Prev",
+            key=f"{page_key}_prev",
+            icon=":material/chevron_left:",
+            disabled=(current_page <= 1),
+            use_container_width=True,
+        ):
+            st.session_state[page_key] = current_page - 1
+            st.rerun()
+
+        num_col.markdown(
+            f'<div style="width:100%;height:36px;margin:0;display:flex;align-items:center;justify-content:center;'
+            f'font-size:12.5px;font-weight:700;color:#065F46;background:#ECFDF5;'
+            f'border:1px solid #A7F3D0;border-radius:8px;white-space:nowrap;">'
+            f"Page {current_page} / {total_pages}</div>",
+            unsafe_allow_html=True,
+        )
+
+        if next_col.button(
+            "Next",
+            key=f"{page_key}_next",
+            icon=":material/chevron_right:",
+            disabled=(current_page >= total_pages),
+            use_container_width=True,
+        ):
+            st.session_state[page_key] = current_page + 1
+            st.rerun()
+
+    return sliced, start
 
 
 def inject_global_styles() -> None:
@@ -663,6 +753,44 @@ def inject_global_styles() -> None:
             border-radius: 999px;
             background: #10B981;
             animation: cmPulse 1.4s ease-in-out infinite;
+        }
+
+        /* Pagination Bar */
+        [class*="st-key-pg-bar-"] {
+            background: #FFFFFF !important;
+            border: 1px solid #E2E8F0 !important;
+            border-radius: 12px !important;
+            padding: 8px 14px !important;
+            margin: 6px 0 12px 0 !important;
+            box-shadow: 0 2px 6px rgba(15, 23, 42, 0.03) !important;
+        }
+        [class*="st-key-pg-bar-"] [data-testid="stColumn"] {
+            display: flex !important;
+            align-items: center !important;
+        }
+        [class*="st-key-pg-bar-"] [data-testid="stVerticalBlock"] {
+            gap: 0 !important;
+            justify-content: center !important;
+        }
+        [class*="st-key-pg-bar-"] [data-testid="stElementContainer"],
+        [class*="st-key-pg-bar-"] [data-testid="stMarkdownContainer"] {
+            margin: 0 !important;
+            padding: 0 !important;
+            width: 100% !important;
+        }
+        [class*="st-key-pg-bar-"] div.stButton > button {
+            min-height: 36px !important;
+            height: 36px !important;
+            padding: 0 10px !important;
+            font-size: 12.5px !important;
+            border-radius: 8px !important;
+        }
+        [class*="st-key-pg-bar-"] [data-testid="stSelectbox"] [data-baseweb="select"] > div {
+            min-height: 36px !important;
+            height: 36px !important;
+            font-size: 12.5px !important;
+            border-radius: 8px !important;
+            background: #F8FAFC !important;
         }
         </style>
         """,

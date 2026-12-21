@@ -43,6 +43,7 @@ from carbonmatch.ui_theme import (
     LOGO_PATH,
     badge_html,
     inject_global_styles,
+    paginate_items,
     render_empty_state,
     render_page_header,
     render_sidebar_brand,
@@ -1174,6 +1175,12 @@ def _render_epd_library_page(store: SQLiteWorkspaceStore) -> None:
     k3.metric("Material classes", len(material_options))
     k4.metric("Countries", len(country_options))
 
+    paged_epds, _ = paginate_items(
+        filtered,
+        "epd_library",
+        default_page_size=25,
+        item_label="EPDs",
+    )
     st.dataframe(
         [
             {
@@ -1187,7 +1194,7 @@ def _render_epd_library_page(store: SQLiteWorkspaceStore) -> None:
                 "Country": record.get("country", "AU"),
                 "Source": record.get("source", ""),
             }
-            for record in filtered
+            for record in paged_epds
         ],
         column_config={
             "GWP (A1-A3)": st.column_config.NumberColumn(
@@ -1267,7 +1274,13 @@ def _render_execution_page(store: SQLiteWorkspaceStore) -> None:
         if not events:
             st.info("No execution events were recorded for this pass.")
         else:
-            _render_live_progress(events, limit=len(events))
+            paged_events, _ = paginate_items(
+                events,
+                "exec_timeline",
+                default_page_size=15,
+                item_label="events",
+            )
+            _render_live_progress(paged_events, limit=len(paged_events))
 
     with tab_decisions:
         if not summary or not summary.audit_records:
@@ -1295,8 +1308,13 @@ def _render_execution_page(store: SQLiteWorkspaceStore) -> None:
                 )
                 for p in summary.portions
             }
-            st.caption(f"Showing {len(filtered_records)} of {len(summary.audit_records)} decisions")
-            for index, record in enumerate(filtered_records, start=1):
+            paged_records, start_idx = paginate_items(
+                filtered_records,
+                "exec_decisions",
+                default_page_size=15,
+                item_label="decisions",
+            )
+            for index, record in enumerate(paged_records, start=start_idx + 1):
                 cache_tag = " · cached" if record["cache_hit"] else ""
                 target_key = f"{record['global_id']}#{record['portion_index']}"
                 target_label = target_labels.get(target_key, target_key)
@@ -1607,7 +1625,14 @@ def _render_review_page(store: SQLiteWorkspaceStore) -> None:
         if not material_items:
             st.info("No material classification items require review.")
         else:
-            for key, request in material_items:
+            paged_material, _ = paginate_items(
+                material_items,
+                "review_material",
+                default_page_size=10,
+                page_sizes=(5, 10, 20, 50),
+                item_label="material items",
+            )
+            for key, request in paged_material:
                 _render_review_request(
                     store,
                     key,
@@ -1618,13 +1643,21 @@ def _render_review_page(store: SQLiteWorkspaceStore) -> None:
     with tab_other:
         if not other_items and not proxy_targets:
             st.info("No EPD, manual factor, or proxy-element items require review.")
-        for key, request in other_items:
-            _render_review_request(
-                store,
-                key,
-                request,
-                display_label=_portion_label(request.target),
+        if other_items:
+            paged_other, _ = paginate_items(
+                other_items,
+                "review_other",
+                default_page_size=10,
+                page_sizes=(5, 10, 20, 50),
+                item_label="factor items",
             )
+            for key, request in paged_other:
+                _render_review_request(
+                    store,
+                    key,
+                    request,
+                    display_label=_portion_label(request.target),
+                )
 
         if proxy_targets:
             st.subheader("Proxy-element technical review")
@@ -1716,6 +1749,12 @@ def _render_results_page() -> None:
         k2.metric("Portions resolved", resolved_count)
         k3.metric("Portions needing review", unresolved_count)
 
+        paged_unresolved, _ = paginate_items(
+            summary.portions,
+            "results_unresolved",
+            default_page_size=25,
+            item_label="portions",
+        )
         st.dataframe(
             [
                 {
@@ -1731,7 +1770,7 @@ def _render_results_page() -> None:
                     ),
                     "Review flag": portion.flag_reason or "",
                 }
-                for portion in summary.portions
+                for portion in paged_unresolved
             ],
             use_container_width=True,
             hide_index=True,
@@ -1983,9 +2022,14 @@ def _render_results_page() -> None:
                 }
             )
 
-        st.caption(f"Showing {len(rows)} of {len(summary.portions)} portions")
-        st.dataframe(
+        paged_rows, _ = paginate_items(
             rows,
+            "results_portions",
+            default_page_size=25,
+            item_label="portions",
+        )
+        st.dataframe(
+            paged_rows,
             column_config={
                 "Factor": st.column_config.NumberColumn(format="%.4f"),
                 "GWP (kgCO2e)": st.column_config.NumberColumn(format="%.3f"),
