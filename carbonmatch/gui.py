@@ -39,6 +39,14 @@ from carbonmatch.orchestrate import (
     run_assessment,
 )
 from carbonmatch.persistence import SQLiteWorkspaceStore
+from carbonmatch.ui_theme import (
+    LOGO_PATH,
+    badge_html,
+    inject_global_styles,
+    render_empty_state,
+    render_page_kicker,
+    render_sidebar_brand,
+)
 
 PAGES = (
     ("Assessment", "1"),
@@ -80,20 +88,7 @@ def _format_bytes(size: int) -> str:
 
 
 def _badge_html(text: str, tone: str = "neutral") -> str:
-    palettes = {
-        "success": ("#dcfce7", "#166534", "#bbf7d0"),
-        "warning": ("#fef3c7", "#92400e", "#fde68a"),
-        "error": ("#fee2e2", "#991b1b", "#fecaca"),
-        "info": ("#dbeafe", "#1e40af", "#bfdbfe"),
-        "neutral": ("#f1f5f9", "#334155", "#e2e8f0"),
-    }
-    bg, fg, border = palettes.get(tone, palettes["neutral"])
-    return (
-        f'<span style="display:inline-flex;align-items:center;padding:2px 10px;'
-        f'border-radius:999px;font-size:12px;font-weight:600;'
-        f'background:{bg};color:{fg};border:1px solid {border};">'
-        f"{_esc(text)}</span>"
-    )
+    return badge_html(text, tone)
 
 
 def _init_state() -> None:
@@ -462,28 +457,34 @@ def _render_workflow_stepper() -> None:
     cols = st.columns(3, gap="small")
     for col, (num, title, subtitle, state) in zip(cols, steps):
         if state == "done":
-            border = "#86efac"
-            bg = "#f0fdf4"
-            num_bg = "#16794c"
-            num_fg = "#ffffff"
+            border = "#86EFAC"
+            bg = "linear-gradient(135deg,#F0FDF4 0%,#ECFDF5 100%)"
+            num_bg = "#059669"
+            num_fg = "#FFFFFF"
+            shadow = "0 2px 8px rgba(5,150,105,0.10)"
+            badge_text = "✓"
         elif state == "active":
-            border = "#fde68a"
-            bg = "#fffbeb"
-            num_bg = "#d97706"
-            num_fg = "#ffffff"
+            border = "#FCD34D"
+            bg = "linear-gradient(135deg,#FFFBEB 0%,#FEF3C7 100%)"
+            num_bg = "#D97706"
+            num_fg = "#FFFFFF"
+            shadow = "0 4px 12px rgba(217,119,6,0.14)"
+            badge_text = num
         else:
-            border = "#e2e8f0"
-            bg = "#f8fafc"
-            num_bg = "#cbd5e1"
+            border = "#E2E8F0"
+            bg = "#F8FAFC"
+            num_bg = "#CBD5E1"
             num_fg = "#334155"
+            shadow = "none"
+            badge_text = num
 
         col.markdown(
             f"""
-            <div style="display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid {border};background:{bg};border-radius:10px;margin-bottom:10px;">
-                <div style="width:26px;height:26px;border-radius:999px;background:{num_bg};color:{num_fg};display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;flex-shrink:0;">{num}</div>
+            <div style="display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid {border};background:{bg};border-radius:12px;margin-bottom:14px;box-shadow:{shadow};">
+                <div style="width:28px;height:28px;border-radius:999px;background:{num_bg};color:{num_fg};display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;flex-shrink:0;">{badge_text}</div>
                 <div style="min-width:0;">
-                    <div style="font-size:13px;font-weight:700;color:#0f172a;line-height:1.2;">{_esc(title)}</div>
-                    <div style="font-size:11.5px;color:#475569;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{_esc(subtitle)}</div>
+                    <div style="font-size:13.5px;font-weight:700;color:#0F172A;line-height:1.2;">{_esc(title)}</div>
+                    <div style="font-size:12px;color:#475569;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{_esc(subtitle)}</div>
                 </div>
             </div>
             """,
@@ -858,6 +859,7 @@ def _run_assessment_pass(store: SQLiteWorkspaceStore) -> None:
 
 
 def _render_assessment_page(store: SQLiteWorkspaceStore) -> None:
+    render_page_kicker("Workflow · Step 1")
     st.title("New assessment")
     st.caption("Upload an IFC building model and run an evidence-backed embodied carbon assessment.")
     _render_workflow_stepper()
@@ -880,13 +882,10 @@ def _render_assessment_page(store: SQLiteWorkspaceStore) -> None:
                 size_label = _format_bytes(len(st.session_state.ifc_bytes))
                 st.success(f"Loaded: {st.session_state.ifc_name} ({size_label})")
             else:
-                st.markdown(
-                    """
-                    <div style="padding:12px 16px;border-radius:10px;background:#1e3a5f;border:1px solid #2b4c7e;color:#ffffff;font-size:14px;font-weight:500;">
-                        No IFC model loaded in this workspace yet.
-                    </div>
-                    """,
-                    unsafe_allow_html=True,
+                render_empty_state(
+                    "model",
+                    "No IFC model loaded",
+                    "Upload a .ifc building model above to begin your embodied carbon assessment.",
                 )
             _update_input_fingerprint(store)
 
@@ -1010,6 +1009,7 @@ def _refresh_epd_corpus(store: SQLiteWorkspaceStore) -> bool:
 
 
 def _render_epd_library_page(store: SQLiteWorkspaceStore) -> None:
+    render_page_kicker("Reference Data")
     st.title("EPD Library")
     st.caption("Browse stored Environmental Product Declarations and refresh supported public sources.")
 
@@ -1174,11 +1174,16 @@ def _render_epd_library_page(store: SQLiteWorkspaceStore) -> None:
 
 
 def _render_execution_page(store: SQLiteWorkspaceStore) -> None:
+    render_page_kicker("Audit & Telemetry")
     st.title("Execution history")
     st.caption("Inspect stage-by-stage execution timelines, AI agent decisions, and token usage.")
     runs = store.list_runs(st.session_state.workspace_id)
     if not runs:
-        st.info("Run an assessment to see IFC import, EPD loading, agent, review, and calculation stages.")
+        render_empty_state(
+            "history",
+            "No execution runs yet",
+            "Run an assessment to inspect IFC import, EPD loading, AI agent, review, and calculation stages.",
+        )
         return
     run_ids = [run["run_id"] for run in runs]
     current_run_id = st.session_state.active_run_id
@@ -1481,6 +1486,7 @@ def _render_review_request(
 
 
 def _render_review_page(store: SQLiteWorkspaceStore) -> None:
+    render_page_kicker("Workflow · Step 2")
     st.title("Review queue")
     st.caption("Resolve flagged materials, low-confidence EPD analogues, and proxy elements.")
     pending: dict[str, ReviewRequest] = st.session_state.pending_reviews
@@ -1498,7 +1504,11 @@ def _render_review_page(store: SQLiteWorkspaceStore) -> None:
                 "materials or factors remain unresolved. Check the execution log."
             )
         else:
-            st.info("Run an assessment to populate the review queue.")
+            render_empty_state(
+                "review",
+                "Review queue is empty",
+                "Run an assessment to populate flagged materials, analogues, and proxy elements for review.",
+            )
         return
 
     saved_pending_count = sum(
@@ -1637,10 +1647,15 @@ def _portions_to_csv(rows: list[dict[str, Any]]) -> str:
 
 
 def _render_results_page() -> None:
+    render_page_kicker("Workflow · Step 3")
     st.title("Assessment results")
     summary: AssessmentSummary | None = st.session_state.assessment_summary
     if summary is None:
-        st.info("Run an assessment to see results.")
+        render_empty_state(
+            "results",
+            "No assessment results yet",
+            "Upload an IFC model and run an assessment to view embodied carbon breakdowns and exports.",
+        )
         return
 
     if summary.total_gwp_kgco2e is None:
@@ -1991,313 +2006,17 @@ def _render_results_page() -> None:
 def main() -> None:
     st.set_page_config(
         page_title="CarbonMatchAI",
-        page_icon="🌱",
+        page_icon=str(LOGO_PATH) if LOGO_PATH.exists() else "🌱",
         layout="wide",
         initial_sidebar_state="expanded",
     )
-    st.markdown(
-        """
-        <style>
-        :root {
-            color-scheme: light;
-        }
-        html, body, [class*="css"] {
-            font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-        }
-        [data-testid="stAppViewContainer"] {
-            background: #f3f6f8;
-            color: #0f172a;
-        }
-        [data-testid="stMain"] {
-            background: #f3f6f8;
-            color: #0f172a;
-            overflow-y: auto !important;
-            scrollbar-gutter: stable;
-            scrollbar-width: auto;
-            scrollbar-color: #94a3b8 #e2e8f0;
-        }
-        [data-testid="stMain"]::-webkit-scrollbar {
-            width: 10px;
-            height: 10px;
-        }
-        [data-testid="stMain"]::-webkit-scrollbar-track {
-            background: #e2e8f0;
-        }
-        [data-testid="stMain"]::-webkit-scrollbar-thumb {
-            background: #94a3b8;
-            border-radius: 5px;
-        }
-        [data-testid="stMain"]::-webkit-scrollbar-thumb:hover {
-            background: #64748b;
-        }
-        [data-testid="stExpandSidebarButton"],
-        [data-testid="collapsedControl"] {
-            visibility: visible !important;
-            color: #0f172a !important;
-        }
-        [data-testid="stSidebar"] {
-            min-width: 268px;
-            background: #f8fafc;
-            border-right: 1px solid #dbe3ec;
-        }
-        [data-testid="stSidebar"] [data-testid="stSidebarUserContent"] {
-            padding-top: 0.75rem;
-            padding-bottom: 0.75rem;
-        }
-        [data-testid="stSidebar"] [data-testid="stVerticalBlock"] {
-            gap: 0.6rem;
-        }
-        [data-testid="stSidebar"] [data-testid="stMarkdownContainer"] p,
-        [data-testid="stSidebar"] [data-testid="stMarkdownContainer"] h3,
-        [data-testid="stSidebar"] .stCaption {
-            color: #475569 !important;
-        }
-        [data-testid="stSidebar"] hr {
-            border-color: #dbe3ec;
-            margin: 0.25rem 0;
-        }
-        [data-testid="stAppViewBlockContainer"] {
-            max-width: 1220px;
-            background: #ffffff;
-            padding: 2rem 2.35rem 3rem 2.35rem;
-            margin-top: 1.25rem;
-            margin-bottom: 2rem;
-            border: 1px solid #e2e8f0;
-            border-radius: 16px;
-            box-shadow: 0 10px 30px rgba(15, 23, 42, 0.05);
-        }
-        [data-testid="stHeader"] {
-            background: #f3f6f8;
-        }
-        [data-testid="stToolbar"] { visibility: hidden; }
-        #MainMenu, footer { visibility: hidden; }
-        [data-testid="stStatusWidget"] { border-radius: 12px; }
-        .block-container { padding-top: 1.25rem; }
-        [data-testid="stAppViewBlockContainer"] h1,
-        [data-testid="stAppViewBlockContainer"] h2,
-        [data-testid="stAppViewBlockContainer"] h3,
-        [data-testid="stAppViewBlockContainer"] [data-testid="stMarkdownContainer"] p,
-        [data-testid="stAppViewBlockContainer"] [data-testid="stMarkdownContainer"] li,
-        [data-testid="stAppViewBlockContainer"] [data-testid="stWidgetLabel"] p,
-        [data-testid="stSidebar"] [data-testid="stWidgetLabel"] p {
-            color: #0f172a;
-        }
-        [data-testid="stAlert"] [data-testid="stMarkdownContainer"] p,
-        [data-testid="stNotification"] [data-testid="stMarkdownContainer"] p {
-            color: inherit !important;
-        }
-        [data-testid="stHeader"] button,
-        [data-testid="stHeader"] svg {
-            color: #0f172a !important;
-            fill: currentColor;
-        }
-        [data-testid="stForm"],
-        [data-testid="stVerticalBlockBorderWrapper"] {
-            background: #ffffff;
-        }
-        [data-testid="stSelectbox"] [data-baseweb="select"] *,
-        [data-testid="stMultiSelect"] [data-baseweb="select"] *,
-        [data-testid="stNumberInput"] button {
-            color: #0f172a;
-        }
-        [data-testid="stNumberInput"] button {
-            background: #f8fafc !important;
-        }
-        h1 {
-            letter-spacing: -0.02em;
-            font-weight: 800;
-        }
-        .stCaption, [data-testid="stCaptionContainer"] {
-            color: #64748b !important;
-        }
-        [data-testid="stMetric"] {
-            background: #f8fafc;
-            border: 1px solid #e2e8f0;
-            border-radius: 12px;
-            padding: 12px 16px;
-        }
-        [data-testid="stMetricLabel"] {
-            font-size: 12px;
-            font-weight: 600;
-            color: #475569 !important;
-        }
-        [data-testid="stMetricValue"] {
-            font-size: 1.5rem;
-            font-weight: 700;
-            color: #0f172a !important;
-        }
-        div.stButton > button,
-        [data-testid="stFormSubmitButton"] > button,
-        [data-testid="stDownloadButton"] > button {
-            border-radius: 9px;
-            min-height: 42px;
-            font-weight: 600;
-            background: #ffffff;
-            color: #0f172a;
-            border: 1px solid #cbd5e1;
-            transition: all 0.15s ease;
-        }
-        div.stButton > button *,
-        [data-testid="stFormSubmitButton"] > button *,
-        [data-testid="stDownloadButton"] > button * {
-            color: inherit !important;
-        }
-        div.stButton > button:hover,
-        [data-testid="stFormSubmitButton"] > button:hover,
-        [data-testid="stDownloadButton"] > button:hover {
-            background: #f1f5f9;
-            border-color: #94a3b8;
-            color: #0f172a;
-        }
-        div.stButton > button[kind="primary"],
-        div.stButton > button[data-testid="stBaseButton-primary"],
-        [data-testid="stFormSubmitButton"] > button[kind="primary"],
-        [data-testid="stFormSubmitButton"] > button[data-testid="stBaseButton-primaryFormSubmit"] {
-            background: #16794c;
-            border-color: #16794c;
-            color: #ffffff;
-        }
-        div.stButton > button[kind="primary"] *,
-        div.stButton > button[data-testid="stBaseButton-primary"] *,
-        [data-testid="stFormSubmitButton"] > button[kind="primary"] *,
-        [data-testid="stFormSubmitButton"] > button[data-testid="stBaseButton-primaryFormSubmit"] * {
-            color: #ffffff !important;
-        }
-        div.stButton > button[kind="primary"]:hover,
-        div.stButton > button[data-testid="stBaseButton-primary"]:hover,
-        [data-testid="stFormSubmitButton"] > button[kind="primary"]:hover,
-        [data-testid="stFormSubmitButton"] > button[data-testid="stBaseButton-primaryFormSubmit"]:hover {
-            background: #146c43;
-            border-color: #146c43;
-            color: #ffffff;
-        }
-        div.stButton > button:disabled,
-        [data-testid="stFormSubmitButton"] > button:disabled,
-        [data-testid="stDownloadButton"] > button:disabled {
-            background: #e2e8f0 !important;
-            border-color: #cbd5e1 !important;
-            color: #475569 !important;
-            opacity: 0.75;
-        }
-        [data-testid="stExpander"],
-        [data-testid="stStatusWidget"] {
-            background: #ffffff;
-            border: 1px solid #e2e8f0;
-            border-radius: 12px;
-            color: #0f172a;
-        }
-        [data-testid="stExpander"] summary,
-        [data-testid="stExpander"] summary *,
-        [data-testid="stStatusWidget"] summary,
-        [data-testid="stStatusWidget"] summary * {
-            color: #0f172a !important;
-        }
-        [data-baseweb="tab-list"] button {
-            color: #475569 !important;
-            font-weight: 600;
-        }
-        [data-baseweb="tab-list"] button[aria-selected="true"] {
-            color: #16794c !important;
-        }
-        [data-baseweb="popover"],
-        [data-baseweb="menu"],
-        [role="listbox"] {
-            background: #ffffff !important;
-            color: #0f172a !important;
-        }
-        [role="option"],
-        [role="option"] * {
-            color: #0f172a !important;
-        }
-        [data-baseweb="tag"] {
-            background: #eef6f1 !important;
-            border: 1px solid #86b79d !important;
-            color: #14532d !important;
-        }
-        [data-baseweb="tag"] * {
-            color: #14532d !important;
-        }
-        [data-testid="stSidebar"] div.stButton {
-            margin-bottom: 0;
-        }
-        [data-testid="stSidebar"] div.stButton > button {
-            text-align: left;
-            justify-content: flex-start;
-            border: 1px solid #dbe3ec;
-            background: #ffffff;
-            color: #1e293b;
-            height: auto;
-            min-height: 36px;
-            line-height: 1.25;
-            padding: 0.4rem 0.75rem;
-            font-size: 13px;
-        }
-        [data-testid="stSidebar"] div.stButton > button * { color: inherit !important; }
-        [data-testid="stSidebar"] div.stButton > button:hover {
-            background: #eef6f1;
-            color: #14532d;
-            border-color: #86b79d;
-        }
-        [data-testid="stSidebar"] div.stButton > button[kind="primary"] {
-            background: #16794c;
-            color: #ffffff;
-            border-color: #16794c;
-            box-shadow: 0 3px 8px rgba(22, 121, 76, 0.18);
-        }
-        [data-testid="stSidebar"] div.stButton > button[kind="primary"] * { color: #ffffff !important; }
-        [data-testid="stSidebar"] div.stButton > button[kind="primary"]:hover {
-            background: #1b8c5a;
-            color: #ffffff;
-        }
-        [data-testid="stSelectbox"] [data-baseweb="select"] > div,
-        [data-testid="stMultiSelect"] [data-baseweb="select"] > div,
-        [data-testid="stTextInput"] input,
-        [data-testid="stNumberInput"] input {
-            background: #ffffff;
-            color: #0f172a;
-            border-color: #cbd5e1;
-            border-radius: 8px;
-        }
-        [data-testid="stFileUploader"] section {
-            background: #f8fafc;
-            border: 1.5px dashed #94a3b8;
-            border-radius: 12px;
-            color: #0f172a;
-            padding: 1rem;
-        }
-        [data-testid="stFileUploader"] section button {
-            background: #ffffff;
-            color: #16794c;
-            border: 1px solid #cbd5e1;
-            border-radius: 8px;
-        }
-        [data-testid="stFileUploader"] section * {
-            color: #0f172a;
-        }
-        [data-testid="stNotification"] {
-            border-radius: 10px;
-        }
-        [data-baseweb="checkbox"] span {
-            color: #0f172a;
-        }
-        </style>
-        """,
-        unsafe_allow_html=True,
-    )
+    inject_global_styles()
     _init_state()
     store = SQLiteWorkspaceStore(cfg.db_path)
     _ensure_workspace(store)
     _sync_background_job()
 
-    st.sidebar.markdown(
-        """
-        <div style="padding:0 2px 4px 2px;">
-            <div style="font-size:16px;font-weight:800;color:#0f172a;letter-spacing:-0.02em;line-height:1.2;">🌱 CarbonMatchAI</div>
-            <div style="font-size:11px;color:#64748b;margin-top:1px;">IFC embodied carbon assessment</div>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
+    render_sidebar_brand()
 
     workspaces = store.list_workspaces()
     labels = {
@@ -2309,7 +2028,15 @@ def main() -> None:
     }
     workspace_ids = list(labels)
     current_workspace = st.session_state.workspace_id
-    if st.sidebar.button("New assessment workspace", use_container_width=True):
+    st.sidebar.markdown(
+        '<div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:#64748B;padding:8px 0 10px 2px;margin-bottom:6px;display:block;">Workspace</div>',
+        unsafe_allow_html=True,
+    )
+    if st.sidebar.button(
+        "New assessment workspace",
+        icon=":material/add_circle_outline:",
+        use_container_width=True,
+    ):
         workspace_id = uuid.uuid4().hex
         store.create_workspace(workspace_id)
         st.query_params["workspace"] = workspace_id
@@ -2326,9 +2053,9 @@ def main() -> None:
         _load_workspace(store, selected_workspace)
         st.rerun()
 
-    st.sidebar.markdown('<hr style="margin:0.35rem 0;border:none;border-top:1px solid #dbe3ec;">', unsafe_allow_html=True)
+    st.sidebar.markdown('<hr style="margin:0.65rem 0 0.45rem 0;border:none;border-top:1px solid #E2E8F0;">', unsafe_allow_html=True)
     st.sidebar.markdown(
-        '<div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:#64748b;margin:0 0 2px 2px;">Workflow</div>',
+        '<div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:#64748B;padding:6px 0 10px 2px;margin-bottom:6px;display:block;">Workflow</div>',
         unsafe_allow_html=True,
     )
     for label, step in PAGES:
@@ -2338,17 +2065,18 @@ def main() -> None:
                 st.session_state.proxy_review_targets
             )
             if open_count:
-                badge = f"  ·  {open_count} open"
+                badge = f" ({open_count})"
         icon = {
-            "Assessment": "○",
-            "Review queue": "◎",
-            "Results": "◆",
-            "EPD Library": "▦",
-            "Execution history": "≡",
+            "Assessment": ":material/upload_file:",
+            "Review queue": ":material/fact_check:",
+            "Results": ":material/bar_chart:",
+            "EPD Library": ":material/library_books:",
+            "Execution history": ":material/history:",
         }[label]
         if st.sidebar.button(
-            f"{icon}  {step}  {label}{badge}",
+            f"{step}.  {label}{badge}",
             key=f"nav-{step}",
+            icon=icon,
             type="primary" if st.session_state.current_page == label else "secondary",
             use_container_width=True,
         ):
