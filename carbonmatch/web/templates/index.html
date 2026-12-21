@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CarbonMatchAI — Embodied Carbon Platform</title>
+  <link rel="icon" type="image/jpeg" href="{{ url_for('static', filename='img/logo.jpg') }}" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20,500,0,0" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}" />
+</head>
+<body>
+  <div id="toast-container" class="toast-container"></div>
+  <div id="sidebar-backdrop" class="sidebar-backdrop hidden"></div>
+
+  <div id="app-shell" class="app-shell">
+    <!-- Mobile Top Bar (shown <= 960px) -->
+    <div id="mobile-topbar" class="mobile-topbar">
+      <div class="mobile-brand">
+        <img src="{{ url_for('static', filename='img/logo.jpg') }}" alt="CarbonMatchAI" class="mobile-brand-logo" />
+        <span class="mobile-brand-name">CarbonMatchAI</span>
+      </div>
+      <button id="mobile-menu-btn" class="mobile-menu-btn" type="button" aria-label="Open menu">
+        <span class="material-symbols-rounded">menu</span>
+      </button>
+    </div>
+
+    <!-- Floating open button when sidebar is collapsed on desktop -->
+    <button id="sidebar-open-btn" class="sidebar-toggle-floating hidden" title="Open sidebar" aria-label="Open sidebar">
+      <span class="material-symbols-rounded">keyboard_double_arrow_right</span>
+    </button>
+
+    <!-- Left Sidebar -->
+    <aside id="sidebar" class="sidebar">
+      <div class="brand-card">
+        <img src="{{ url_for('static', filename='img/logo.jpg') }}" alt="CarbonMatchAI" class="brand-logo" />
+        <div class="brand-text">
+          <div class="brand-name">CarbonMatchAI</div>
+          <div class="brand-sub">Embodied Carbon Platform</div>
+        </div>
+        <button id="sidebar-close-btn" class="brand-collapse-btn" title="Collapse sidebar" aria-label="Collapse sidebar">
+          <span class="material-symbols-rounded">keyboard_double_arrow_left</span>
+        </button>
+      </div>
+
+      <div class="sidebar-section-label">Workspace</div>
+      <button id="new-workspace-btn" class="btn-new-workspace">
+        <span class="material-symbols-rounded">add_circle_outline</span>
+        <span>New workspace</span>
+      </button>
+
+      <label class="sidebar-field-label">Saved workspaces</label>
+      <div id="ws-dropdown" class="ws-dropdown">
+        <button type="button" id="ws-dropdown-trigger" class="ws-dropdown-trigger" aria-expanded="false">
+          <span id="ws-dropdown-label" class="ws-dropdown-label">Loading...</span>
+          <span class="material-symbols-rounded ws-dropdown-chevron">expand_more</span>
+        </button>
+        <div id="ws-dropdown-menu" class="ws-dropdown-menu hidden"></div>
+      </div>
+
+      <hr class="sidebar-divider" />
+
+      <div class="sidebar-section-label">Workflow</div>
+      <nav class="sidebar-nav" id="sidebar-nav">
+        <button class="nav-item active" data-page="assessment">
+          <span class="material-symbols-rounded">upload_file</span>
+          <span>1. Assessment</span>
+        </button>
+        <button class="nav-item" data-page="review">
+          <span class="material-symbols-rounded">fact_check</span>
+          <span>2. Review queue</span>
+          <span id="nav-review-badge" class="nav-badge hidden">0</span>
+        </button>
+        <button class="nav-item" data-page="results">
+          <span class="material-symbols-rounded">bar_chart</span>
+          <span>3. Results</span>
+        </button>
+        <button class="nav-item" data-page="epds">
+          <span class="material-symbols-rounded">library_books</span>
+          <span>4. EPD Library</span>
+        </button>
+        <button class="nav-item" data-page="history">
+          <span class="material-symbols-rounded">history</span>
+          <span>5. Execution history</span>
+        </button>
+      </nav>
+    </aside>
+
+    <!-- Main Workspace Canvas -->
+    <main class="main-canvas">
+      <!-- Page Header Bar (aligned with sidebar logo card) -->
+      <header id="page-header" class="page-header">
+        <div class="page-header-glow"></div>
+        <div class="page-header-left">
+          <div id="header-kicker" class="header-kicker">WORKFLOW · STEP 1</div>
+          <h1 id="header-title" class="header-title">New assessment</h1>
+          <p id="header-subtitle" class="header-subtitle">Upload an IFC building model and run an evidence-backed embodied carbon assessment.</p>
+        </div>
+        <div id="header-badge" class="header-badge">Workspace</div>
+      </header>
+
+      <!-- View 1: Assessment -->
+      <section id="view-assessment" class="view-section active">
+        <div id="workflow-stepper" class="stepper-grid"></div>
+
+        <!-- Live Running Job Card -->
+        <div id="live-job-card" class="card live-job-card hidden">
+          <div class="live-job-header">
+            <div class="live-job-title-wrap">
+              <span class="live-dot"></span>
+              <span class="live-job-kicker">Live Assessment Running</span>
+            </div>
+            <span id="live-pct-badge" class="pill pill-success">0%</span>
+          </div>
+          <div id="live-progress-text" class="live-progress-text">Starting assessment...</div>
+          <div class="progress-track">
+            <div id="live-progress-fill" class="progress-fill" style="width: 4%"></div>
+          </div>
+          <div id="live-latest-event" class="live-latest-event"></div>
+          <div id="live-agent-console" class="agent-console hidden">
+            <div class="agent-console-top">
+              <div class="agent-console-badges">
+                <span id="live-agent-badge" class="pill pill-info">Agent</span>
+                <span id="live-agent-kind" class="agent-kind-label">Calling</span>
+              </div>
+              <span id="live-model-badge" class="pill pill-dark"></span>
+            </div>
+            <pre id="live-agent-body" class="agent-console-body"></pre>
+          </div>
+        </div>
+
+        <div id="assessment-status-banner" class="hidden"></div>
+
+        <div class="two-col-grid">
+          <div class="card">
+            <h2 class="card-title">1. IFC model</h2>
+            <p class="card-subtitle">Upload an Industry Foundation Classes (.ifc) file up to {{ max_ifc_mb }} MB.</p>
+
+            <div id="ifc-dropzone" class="dropzone">
+              <input type="file" id="ifc-file-input" accept=".ifc" class="hidden-file-input" />
+              <div class="dropzone-inner">
+                <button type="button" id="ifc-browse-btn" class="btn-secondary">
+                  <span class="material-symbols-rounded">upload</span>
+                  <span>Upload IFC</span>
+                </button>
+                <span class="dropzone-hint">Drag &amp; drop or browse · Max {{ max_ifc_mb }} MB · .ifc</span>
+              </div>
+            </div>
+
+            <div id="ifc-loaded-box" class="mt-12"></div>
+          </div>
+
+          <div class="card">
+            <h2 class="card-title">2. Readiness &amp; execution</h2>
+            <div class="readiness-list">
+              <div class="readiness-row">
+                <span class="readiness-label">IFC Model</span>
+                <span id="ready-ifc-badge" class="pill pill-warning">Required</span>
+              </div>
+              <div class="readiness-row">
+                <span class="readiness-label">EPD Corpus (SQLite)</span>
+                <span id="ready-epd-badge" class="pill pill-info">0 records</span>
+              </div>
+              <div class="readiness-row">
+                <span class="readiness-label">Open Review Items</span>
+                <span id="ready-review-badge" class="pill pill-neutral">None</span>
+              </div>
+            </div>
+            <p class="card-note">GWP calculation waits until every required material and factor review is resolved.</p>
+            <button id="start-assessment-btn" class="btn-primary w-full" disabled>
+              <span class="material-symbols-rounded">play_arrow</span>
+              <span>Start assessment</span>
+            </button>
+          </div>
+        </div>
+
+        <div id="recent-execution-wrap" class="card mt-16 hidden">
+          <h3 class="card-subtitle-title">Latest execution event</h3>
+          <div id="recent-execution-body"></div>
+        </div>
+      </section>
+
+      <!-- View 2: Review Queue -->
+      <section id="view-review" class="view-section">
+        <div id="review-empty" class="hidden"></div>
+        <div id="review-content" class="hidden">
+          <div class="kpi-grid kpi-4">
+            <div class="kpi-card"><div class="kpi-label">Open items</div><div id="rev-kpi-open" class="kpi-value">0</div></div>
+            <div class="kpi-card"><div class="kpi-label">Saved &amp; ready</div><div id="rev-kpi-saved" class="kpi-value">0</div></div>
+            <div class="kpi-card"><div class="kpi-label">Remaining</div><div id="rev-kpi-rem" class="kpi-value">0</div></div>
+            <div class="kpi-card"><div class="kpi-label">Proxy reviews</div><div id="rev-kpi-proxy" class="kpi-value">0</div></div>
+          </div>
+
+          <div class="review-action-bar">
+            <p class="card-note m-0">Save decisions below, then rerun the assessment to recalculate GWP.</p>
+            <button id="rerun-from-review-btn" class="btn-primary">
+              <span class="material-symbols-rounded">refresh</span>
+              <span>Rerun assessment</span>
+            </button>
+          </div>
+
+          <div class="tabs-bar" id="review-tabs">
+            <button class="tab-btn active" data-tab="rev-tab-material">Material (<span id="rev-mat-count">0</span>)</button>
+            <button class="tab-btn" data-tab="rev-tab-other">EPD, Factor &amp; Proxy (<span id="rev-other-count">0</span>)</button>
+          </div>
+
+          <div id="rev-tab-material" class="tab-pane active">
+            <div id="rev-mat-pagination"></div>
+            <div id="rev-mat-list" class="stack-list"></div>
+          </div>
+          <div id="rev-tab-other" class="tab-pane">
+            <div id="rev-other-pagination"></div>
+            <div id="rev-other-list" class="stack-list"></div>
+            <div id="rev-proxy-list" class="stack-list mt-16"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- View 3: Results -->
+      <section id="view-results" class="view-section">
+        <div id="results-empty" class="hidden"></div>
+        <div id="results-unresolved" class="hidden"></div>
+        <div id="results-content" class="hidden">
+          <div class="kpi-grid kpi-4">
+            <div class="kpi-card"><div class="kpi-label">Total GWP (kgCO2e)</div><div id="res-kpi-gwp" class="kpi-value">0</div><div id="res-kpi-tco2e" class="kpi-sub"></div></div>
+            <div class="kpi-card"><div class="kpi-label">Elements / Portions</div><div id="res-kpi-elems" class="kpi-value">0 / 0</div></div>
+            <div class="kpi-card"><div class="kpi-label">EPD Corpus</div><div id="res-kpi-epds" class="kpi-value">0</div><div id="res-kpi-schema" class="kpi-sub"></div></div>
+            <div class="kpi-card"><div class="kpi-label">AI Cost &amp; Cache</div><div id="res-kpi-cost" class="kpi-value">$0.0000</div><div id="res-kpi-cache" class="kpi-sub"></div></div>
+          </div>
+
+          <div class="tabs-bar" id="results-tabs">
+            <button class="tab-btn active" data-tab="res-tab-overview">Overview &amp; Breakdown</button>
+            <button class="tab-btn" data-tab="res-tab-portions">Element &amp; Portion Table</button>
+            <button class="tab-btn" data-tab="res-tab-diagnostics">IFC Intake &amp; Diagnostics</button>
+          </div>
+
+          <div id="res-tab-overview" class="tab-pane active">
+            <div class="two-col-grid">
+              <div class="card">
+                <h3 class="card-subtitle-title">GWP by material</h3>
+                <div class="chart-wrap"><canvas id="chart-material"></canvas></div>
+                <div id="table-material" class="table-wrap mt-12"></div>
+              </div>
+              <div class="card">
+                <h3 class="card-subtitle-title">GWP by data quality tier</h3>
+                <div class="chart-wrap"><canvas id="chart-tier"></canvas></div>
+                <div id="table-tier" class="table-wrap mt-12"></div>
+              </div>
+            </div>
+          </div>
+
+          <div id="res-tab-portions" class="tab-pane">
+            <div class="filter-bar">
+              <input type="text" id="res-search" class="input-field flex-2" placeholder="Search element name, ID, or material..." />
+              <select id="res-mat-filter" class="input-field"><option value="All">All materials</option></select>
+              <select id="res-cls-filter" class="input-field"><option value="All">All IFC classes</option></select>
+              <select id="res-tier-filter" class="input-field"><option value="All">All tiers</option></select>
+            </div>
+            <div id="res-portions-pagination"></div>
+            <div id="table-portions" class="table-wrap card p-0"></div>
+            <div class="export-row mt-16">
+              <a id="export-json-btn" class="btn-secondary" href="#" download="carbonmatch-assessment.json">
+                <span class="material-symbols-rounded">download</span>
+                <span>Download JSON report</span>
+              </a>
+              <a id="export-csv-btn" class="btn-secondary" href="#" download="carbonmatch-portions.csv">
+                <span class="material-symbols-rounded">table_view</span>
+                <span>Download CSV table</span>
+              </a>
+            </div>
+          </div>
+
+          <div id="res-tab-diagnostics" class="tab-pane">
+            <div id="diagnostics-body" class="card"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- View 4: EPD Library -->
+      <section id="view-epds" class="view-section">
+        <div class="card mb-16">
+          <div class="epd-source-bar">
+            <div>
+              <div class="card-subtitle-title mb-6">Supported live sources</div>
+              <div class="badge-row">
+                <span class="pill pill-success">EPD Australasia</span>
+                <span class="pill pill-success">ÖKOBAUDAT</span>
+                <span class="pill pill-neutral">EC3 (Roadmap)</span>
+              </div>
+            </div>
+            <button id="refresh-epds-btn" class="btn-primary">
+              <span class="material-symbols-rounded">sync</span>
+              <span>Refresh EPD sources</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="filter-bar">
+          <select id="epd-corpus-select" class="input-field flex-2"></select>
+          <input type="text" id="epd-search" class="input-field flex-2" placeholder="Search EPD ID, product name, or source..." />
+          <select id="epd-mat-filter" class="input-field"><option value="All">All materials</option></select>
+          <select id="epd-country-filter" class="input-field"><option value="All">All countries</option></select>
+        </div>
+
+        <div class="kpi-grid kpi-4">
+          <div class="kpi-card"><div class="kpi-label">Corpus records</div><div id="epd-kpi-total" class="kpi-value">0</div></div>
+          <div class="kpi-card"><div class="kpi-label">Records shown</div><div id="epd-kpi-shown" class="kpi-value">0</div></div>
+          <div class="kpi-card"><div class="kpi-label">Material classes</div><div id="epd-kpi-mats" class="kpi-value">0</div></div>
+          <div class="kpi-card"><div class="kpi-label">Countries</div><div id="epd-kpi-countries" class="kpi-value">0</div></div>
+        </div>
+
+        <div id="epd-pagination"></div>
+        <div id="table-epds" class="table-wrap card p-0"></div>
+      </section>
+
+      <!-- View 5: Execution History -->
+      <section id="view-history" class="view-section">
+        <div id="history-empty" class="hidden"></div>
+        <div id="history-content" class="hidden">
+          <div class="filter-bar">
+            <select id="history-run-select" class="input-field flex-2"></select>
+          </div>
+          <div class="kpi-grid kpi-4">
+            <div class="kpi-card"><div class="kpi-label">Run status</div><div id="hist-kpi-status" class="kpi-value">—</div></div>
+            <div class="kpi-card"><div class="kpi-label">Recorded events</div><div id="hist-kpi-events" class="kpi-value">0</div></div>
+            <div class="kpi-card"><div class="kpi-label">Tokens (in / out)</div><div id="hist-kpi-tokens" class="kpi-value">—</div></div>
+            <div class="kpi-card"><div class="kpi-label">Estimated cost</div><div id="hist-kpi-cost" class="kpi-value">—</div></div>
+          </div>
+
+          <div class="tabs-bar" id="history-tabs">
+            <button class="tab-btn active" data-tab="hist-tab-timeline">Stage timeline</button>
+            <button class="tab-btn" data-tab="hist-tab-decisions">Agent &amp; rule decisions</button>
+          </div>
+
+          <div id="hist-tab-timeline" class="tab-pane active">
+            <div id="hist-timeline-pagination"></div>
+            <div id="hist-timeline-list" class="stack-list"></div>
+          </div>
+          <div id="hist-tab-decisions" class="tab-pane">
+            <div id="hist-decisions-pagination"></div>
+            <div id="hist-decisions-list" class="stack-list"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
