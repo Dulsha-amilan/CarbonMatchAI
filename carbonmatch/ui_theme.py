@@ -46,6 +46,53 @@ def render_page_kicker(kicker: str) -> None:
     )
 
 
+def render_page_header(
+    kicker: str,
+    title: str,
+    subtitle: str,
+    right_badge: str | None = None,
+) -> None:
+    """Render a cohesive Emerald & Teal gradient header bar for each page."""
+    badge_block = ""
+    if right_badge:
+        badge_block = (
+            f'<div style="padding:6px 14px;border-radius:999px;'
+            f'background:rgba(255,255,255,0.14);border:1px solid rgba(255,255,255,0.28);'
+            f'color:#ECFDF5;font-size:12px;font-weight:600;white-space:nowrap;flex-shrink:0;">'
+            f"{esc(right_badge)}</div>"
+        )
+
+    st.markdown(
+        f"""
+        <div style="
+            position:relative;
+            overflow:hidden;
+            padding:20px 24px;
+            border-radius:14px;
+            margin-bottom:14px;
+            background:linear-gradient(125deg,#064E3B 0%,#059669 58%,#0F766E 100%);
+            box-shadow:0 10px 26px rgba(5,150,105,0.18);
+            display:flex;
+            align-items:center;
+            justify-content:space-between;
+            gap:16px;
+        ">
+            <div style="position:absolute;inset:0;background:radial-gradient(circle at 92% 18%,rgba(167,243,208,0.24),transparent 52%);pointer-events:none;"></div>
+            <div style="position:relative;min-width:0;">
+                <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;color:#A7F3D0;margin-bottom:4px;">{esc(kicker)}</div>
+                <div style="font-size:25px;font-weight:800;color:#FFFFFF;letter-spacing:-0.02em;line-height:1.2;">{esc(title)}</div>
+                <div style="font-size:13.5px;color:#D1FAE5;margin-top:4px;line-height:1.4;">{esc(subtitle)}</div>
+            </div>
+            {badge_block}
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    with st.container(key=f"sr-title-{title.lower().replace(' ', '-')}"):
+        st.title(title)
+
+
 _EMPTY_STATE_SVGS: dict[str, str] = {
     "model": '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#059669" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>',
     "review": '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#059669" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>',
@@ -115,7 +162,7 @@ def inject_global_styles() -> None:
     st.markdown(
         """
         <style>
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap');
+        @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap');
 
         :root {
             color-scheme: light;
@@ -130,25 +177,35 @@ def inject_global_styles() -> None:
             --cm-muted: #475569;
         }
 
-        html, body, [class*="css"] {
-            font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        html, body, [class*="css"],
+        h1, h2, h3, h4, p, li, label, input, textarea, select, button,
+        [data-testid="stMetricValue"], [data-testid="stMetricLabel"] {
+            font-family: "Poppins", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
         }
 
-        h1, h2, h3, [data-testid="stMetricValue"] {
-            font-family: "Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+        [data-testid="stIconMaterial"] {
+            font-family: "Material Symbols Rounded" !important;
         }
 
-        code, pre, [data-testid="stCode"] {
-            font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+        [class*="st-key-sr-title-"] {
+            position: absolute !important;
+            width: 1px !important;
+            height: 1px !important;
+            padding: 0 !important;
+            margin: -1px !important;
+            overflow: hidden !important;
+            clip: rect(0, 0, 0, 0) !important;
+            white-space: nowrap !important;
+            border: 0 !important;
         }
 
         [data-testid="stAppViewContainer"] {
-            background: radial-gradient(circle at top right, #ECFDF5 0%, #F1F5F9 42%, #EEF2F6 100%);
+            background: #F8FAFC;
             color: var(--cm-ink);
         }
 
         [data-testid="stMain"] {
-            background: transparent;
+            background: #F8FAFC;
             color: var(--cm-ink);
             overflow-y: auto !important;
             scrollbar-gutter: stable;
@@ -215,13 +272,13 @@ def inject_global_styles() -> None:
             overflow: hidden !important;
         }
         [data-testid="stSidebarHeader"] {
-            height: 2.2rem !important;
-            min-height: 2.2rem !important;
-            padding: 0.35rem 0.75rem 0 0.75rem !important;
+            height: 1.5rem !important;
+            min-height: 1.5rem !important;
+            padding: 0.25rem 0.65rem 0 0.65rem !important;
             margin-bottom: 0 !important;
         }
         [data-testid="stSidebar"] [data-testid="stSidebarUserContent"] {
-            padding: 0.25rem 0.95rem 1.25rem 0.95rem !important;
+            padding: 0.35rem 0.95rem 1.25rem 0.95rem !important;
         }
         [data-testid="stSidebar"] [data-testid="stVerticalBlock"] {
             gap: 0.45rem;
@@ -236,28 +293,37 @@ def inject_global_styles() -> None:
             margin: 0.35rem 0;
         }
 
-        /* Main Sheet Container */
-        [data-testid="stAppViewBlockContainer"] {
-            box-sizing: border-box;
-            width: auto;
-            max-width: 1160px;
-            background: #FFFFFF;
-            padding: 1.5rem 1.85rem 2.25rem 1.85rem;
-            margin: 0.5rem 1.25rem 1.75rem 1.25rem;
-            border: 1px solid #E2E8F0;
-            border-top: 4px solid #059669;
-            border-radius: 16px;
-            box-shadow: 0 12px 32px rgba(15, 23, 42, 0.05), 0 2px 6px rgba(15, 23, 42, 0.03);
+        /* Main Sheet Container — Full-Bleed Edge-to-Edge SaaS Canvas */
+        [data-testid="stAppViewBlockContainer"],
+        [data-testid="stMainBlockContainer"],
+        .block-container {
+            box-sizing: border-box !important;
+            width: 100% !important;
+            max-width: 100% !important;
+            background: transparent !important;
+            padding: 1.85rem 1.75rem 2.25rem 1.75rem !important;
+            margin: 0 !important;
+            border: none !important;
+            border-radius: 0 !important;
+            box-shadow: none !important;
         }
 
         [data-testid="stHeader"] {
-            background: transparent;
-            height: 2.5rem;
+            background: transparent !important;
+            height: 0 !important;
+            min-height: 0 !important;
+            padding: 0 !important;
+        }
+        [data-testid="stExpandSidebarButton"],
+        [data-testid="collapsedControl"] {
+            position: fixed !important;
+            top: 12px !important;
+            left: 12px !important;
+            z-index: 999 !important;
         }
         [data-testid="stToolbar"] { visibility: hidden; }
         #MainMenu, footer { visibility: hidden; }
         [data-testid="stStatusWidget"] { border-radius: 12px; }
-        .block-container { padding-top: 0.5rem !important; }
 
         [data-testid="stAppViewBlockContainer"] h1,
         [data-testid="stAppViewBlockContainer"] h2,
@@ -396,9 +462,14 @@ def inject_global_styles() -> None:
         [data-testid="stDownloadButton"] > button:disabled {
             background: #E2E8F0 !important;
             border-color: #CBD5E1 !important;
-            color: #64748B !important;
+            color: #475569 !important;
             box-shadow: none !important;
-            opacity: 0.78;
+            opacity: 0.85;
+        }
+        div.stButton > button:disabled *,
+        [data-testid="stFormSubmitButton"] > button:disabled *,
+        [data-testid="stDownloadButton"] > button:disabled * {
+            color: #475569 !important;
         }
 
         /* Expanders & Status */
@@ -454,6 +525,27 @@ def inject_global_styles() -> None:
         }
         [data-baseweb="tag"] * {
             color: #065F46 !important;
+        }
+
+        /* New Workspace Action Button */
+        [data-testid="stSidebar"] .st-key-new-workspace-btn button {
+            justify-content: center !important;
+            text-align: center !important;
+            background: linear-gradient(135deg, #ECFDF5 0%, #D1FAE5 100%) !important;
+            border: 1.5px solid #10B981 !important;
+            color: #065F46 !important;
+            font-weight: 700 !important;
+            box-shadow: 0 2px 8px rgba(16, 185, 129, 0.14) !important;
+        }
+        [data-testid="stSidebar"] .st-key-new-workspace-btn button > div {
+            justify-content: center !important;
+        }
+        [data-testid="stSidebar"] .st-key-new-workspace-btn button:hover {
+            background: linear-gradient(135deg, #D1FAE5 0%, #A7F3D0 100%) !important;
+            border-color: #059669 !important;
+            color: #064E3B !important;
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(5, 150, 105, 0.22) !important;
         }
 
         /* Sidebar Navigation */
@@ -557,6 +649,20 @@ def inject_global_styles() -> None:
         [data-testid="stDataFrame"] {
             border-radius: 12px;
             overflow: hidden;
+        }
+
+        /* Live Indicator Animation */
+        @keyframes cmPulse {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.45; transform: scale(0.85); }
+        }
+        .cm-live-dot {
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            border-radius: 999px;
+            background: #10B981;
+            animation: cmPulse 1.4s ease-in-out infinite;
         }
         </style>
         """,

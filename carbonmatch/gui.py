@@ -44,7 +44,7 @@ from carbonmatch.ui_theme import (
     badge_html,
     inject_global_styles,
     render_empty_state,
-    render_page_kicker,
+    render_page_header,
     render_sidebar_brand,
 )
 
@@ -580,45 +580,63 @@ def _render_running_job_fragment(workspace_id: str) -> None:
         stream = job.stream_text
 
     if status == "running":
-        st.progress(min(1.0, max(0.0, pct)), text=text[:140])
-        if events_snapshot:
-            _render_current_execution(events_snapshot)
-        if agent:
-            if thinking:
-                kind_label = "Thinking"
-                body_text = thinking
-            elif stream:
-                kind_label = "Streaming output" if is_llm else "Result"
-                body_text = stream
-            elif is_llm:
-                kind_label = "Calling"
-                body_text = "Waiting for agent response..."
-            elif model == "deterministic-rules-v1":
-                kind_label = "Rules"
-                body_text = "Evaluating deterministic EPD admissibility rules..."
-            else:
-                kind_label = "Processing"
-                body_text = "Checking cache and IFC evidence..."
-            header_badge = _badge_html(
-                f"Agent: {agent}" if is_llm else f"Stage: {agent}",
-                "info" if is_llm else "neutral",
-            )
-            model_pill = _badge_html(model, "neutral") if model else ""
+        pct_clamped = min(1.0, max(0.0, pct))
+        pct_display = round(pct_clamped * 100, 1)
+        with st.container(border=True):
             st.markdown(
                 f"""
-                <div style="margin:6px 0 12px 0;padding:10px 14px;border:1px solid #cbd5e1;border-radius:10px;background:#f8fafc;">
-                    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">
-                        <div style="display:flex;align-items:center;gap:8px;">
-                            {header_badge}
-                            <span style="font-size:12px;font-weight:600;color:#475569;">{_esc(kind_label)}</span>
-                        </div>
-                        {model_pill}
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:6px;">
+                    <div style="display:flex;align-items:center;gap:8px;">
+                        <span class="cm-live-dot"></span>
+                        <span style="font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:#059669;">Live Assessment Running</span>
                     </div>
-                    <div style="max-height:140px;overflow-y:auto;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;line-height:1.45;color:#1e293b;white-space:pre-wrap;word-break:break-word;">{_esc(body_text[-1500:])}</div>
+                    <span style="font-size:12px;font-weight:700;color:#065F46;background:#ECFDF5;border:1px solid #A7F3D0;padding:2px 9px;border-radius:999px;">{pct_display:.0f}%</span>
+                </div>
+                <div style="font-size:13px;font-weight:500;color:#0F172A;margin-bottom:8px;">{_esc(text[:140])}</div>
+                <div style="width:100%;height:9px;background:#E2E8F0;border-radius:999px;overflow:hidden;margin-bottom:10px;">
+                    <div style="width:{pct_display:.1f}%;height:100%;background:linear-gradient(90deg,#059669 0%,#10B981 100%);border-radius:999px;transition:width 0.3s ease;"></div>
                 </div>
                 """,
                 unsafe_allow_html=True,
             )
+            if events_snapshot:
+                _render_current_execution(events_snapshot)
+            if agent:
+                if thinking:
+                    kind_label = "Thinking"
+                    body_text = thinking
+                elif stream:
+                    kind_label = "Streaming output" if is_llm else "Result"
+                    body_text = stream
+                elif is_llm:
+                    kind_label = "Calling"
+                    body_text = "Waiting for agent response..."
+                elif model == "deterministic-rules-v1":
+                    kind_label = "Rules"
+                    body_text = "Evaluating deterministic EPD admissibility rules..."
+                else:
+                    kind_label = "Processing"
+                    body_text = "Checking cache and IFC evidence..."
+                header_badge = _badge_html(
+                    f"Agent: {agent}" if is_llm else f"Stage: {agent}",
+                    "info" if is_llm else "neutral",
+                )
+                model_pill = _badge_html(model, "neutral") if model else ""
+                st.markdown(
+                    f"""
+                    <div style="margin:8px 0 2px 0;padding:12px 14px;border:1px solid #1E293B;border-radius:10px;background:#0F172A;">
+                        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
+                            <div style="display:flex;align-items:center;gap:8px;">
+                                {header_badge}
+                                <span style="font-size:12px;font-weight:600;color:#CBD5E1;">{_esc(kind_label)}</span>
+                            </div>
+                            {model_pill}
+                        </div>
+                        <div style="max-height:130px;overflow-y:auto;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;line-height:1.5;color:#E2E8F0;white-space:pre-wrap;word-break:break-word;">{_esc(body_text[-1500:])}</div>
+                    </div>
+                    """,
+                    unsafe_allow_html=True,
+                )
     elif not synced:
         st.rerun(scope="app")
 
@@ -859,10 +877,16 @@ def _run_assessment_pass(store: SQLiteWorkspaceStore) -> None:
 
 
 def _render_assessment_page(store: SQLiteWorkspaceStore) -> None:
-    render_page_kicker("Workflow · Step 1")
-    st.title("New assessment")
-    st.caption("Upload an IFC building model and run an evidence-backed embodied carbon assessment.")
+    ws_short = (st.session_state.workspace_id or "")[:8]
+    render_page_header(
+        "Workflow · Step 1",
+        "New assessment",
+        "Upload an IFC building model and run an evidence-backed embodied carbon assessment.",
+        right_badge=f"Workspace · {ws_short}" if ws_short else None,
+    )
     _render_workflow_stepper()
+    if _is_job_running(st.session_state.workspace_id):
+        _render_running_job_fragment(st.session_state.workspace_id)
 
     upload_col, action_col = st.columns([1.25, 1.0], gap="large")
 
@@ -1009,9 +1033,12 @@ def _refresh_epd_corpus(store: SQLiteWorkspaceStore) -> bool:
 
 
 def _render_epd_library_page(store: SQLiteWorkspaceStore) -> None:
-    render_page_kicker("Reference Data")
-    st.title("EPD Library")
-    st.caption("Browse stored Environmental Product Declarations and refresh supported public sources.")
+    render_page_header(
+        "Reference Data",
+        "EPD Library",
+        "Browse stored Environmental Product Declarations and refresh supported public sources.",
+        right_badge="Public EPD Sources",
+    )
 
     corpora = store.list_epd_corpora()
     if not corpora:
@@ -1174,9 +1201,12 @@ def _render_epd_library_page(store: SQLiteWorkspaceStore) -> None:
 
 
 def _render_execution_page(store: SQLiteWorkspaceStore) -> None:
-    render_page_kicker("Audit & Telemetry")
-    st.title("Execution history")
-    st.caption("Inspect stage-by-stage execution timelines, AI agent decisions, and token usage.")
+    render_page_header(
+        "Audit & Telemetry",
+        "Execution history",
+        "Inspect stage-by-stage execution timelines, AI agent decisions, and token usage.",
+        right_badge="SQLite Audit Log",
+    )
     runs = store.list_runs(st.session_state.workspace_id)
     if not runs:
         render_empty_state(
@@ -1486,11 +1516,15 @@ def _render_review_request(
 
 
 def _render_review_page(store: SQLiteWorkspaceStore) -> None:
-    render_page_kicker("Workflow · Step 2")
-    st.title("Review queue")
-    st.caption("Resolve flagged materials, low-confidence EPD analogues, and proxy elements.")
     pending: dict[str, ReviewRequest] = st.session_state.pending_reviews
     proxy_targets: list[str] = st.session_state.proxy_review_targets
+    open_total = len(pending) + len(proxy_targets)
+    render_page_header(
+        "Workflow · Step 2",
+        "Review queue",
+        "Resolve flagged materials, low-confidence EPD analogues, and proxy elements.",
+        right_badge=f"{open_total} open item(s)" if open_total else "All clear",
+    )
     if not pending and not proxy_targets:
         summary: AssessmentSummary | None = st.session_state.assessment_summary
         if summary and summary.total_gwp_kgco2e is not None:
@@ -1647,9 +1681,16 @@ def _portions_to_csv(rows: list[dict[str, Any]]) -> str:
 
 
 def _render_results_page() -> None:
-    render_page_kicker("Workflow · Step 3")
-    st.title("Assessment results")
     summary: AssessmentSummary | None = st.session_state.assessment_summary
+    badge = None
+    if summary and summary.total_gwp_kgco2e is not None:
+        badge = f"{summary.total_gwp_kgco2e:,.1f} kgCO2e"
+    render_page_header(
+        "Workflow · Step 3",
+        "Assessment results",
+        "Review embodied carbon totals, material breakdowns, and exportable reports.",
+        right_badge=badge,
+    )
     if summary is None:
         render_empty_state(
             "results",
@@ -2033,7 +2074,8 @@ def main() -> None:
         unsafe_allow_html=True,
     )
     if st.sidebar.button(
-        "New assessment workspace",
+        "New workspace",
+        key="new-workspace-btn",
         icon=":material/add_circle_outline:",
         use_container_width=True,
     ):
@@ -2082,9 +2124,6 @@ def main() -> None:
         ):
             st.session_state.current_page = label
             st.rerun()
-
-    if _is_job_running(st.session_state.workspace_id):
-        _render_running_job_fragment(st.session_state.workspace_id)
 
     page = st.session_state.current_page
     if page == "Assessment":
