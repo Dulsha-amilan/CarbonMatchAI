@@ -226,12 +226,11 @@ def paginate_items(
             st.session_state[page_key] = current_page - 1
             st.rerun()
 
-        num_col.markdown(
-            f'<div style="width:100%;height:36px;margin:0;display:flex;align-items:center;justify-content:center;'
-            f'font-size:12.5px;font-weight:700;color:#065F46;background:#ECFDF5;'
-            f'border:1px solid #A7F3D0;border-radius:8px;white-space:nowrap;">'
-            f"Page {current_page} / {total_pages}</div>",
-            unsafe_allow_html=True,
+        num_col.button(
+            f"Page {current_page} / {total_pages}",
+            key=f"pg-ind-{page_key}",
+            disabled=True,
+            use_container_width=True,
         )
 
         if next_col.button(
@@ -764,26 +763,23 @@ def inject_global_styles() -> None:
             margin: 6px 0 12px 0 !important;
             box-shadow: 0 2px 6px rgba(15, 23, 42, 0.03) !important;
         }
-        [class*="st-key-pg-bar-"] [data-testid="stColumn"] {
-            display: flex !important;
-            align-items: center !important;
-        }
-        [class*="st-key-pg-bar-"] [data-testid="stVerticalBlock"] {
-            gap: 0 !important;
-            justify-content: center !important;
-        }
-        [class*="st-key-pg-bar-"] [data-testid="stElementContainer"],
-        [class*="st-key-pg-bar-"] [data-testid="stMarkdownContainer"] {
-            margin: 0 !important;
-            padding: 0 !important;
-            width: 100% !important;
-        }
         [class*="st-key-pg-bar-"] div.stButton > button {
             min-height: 36px !important;
             height: 36px !important;
             padding: 0 10px !important;
             font-size: 12.5px !important;
             border-radius: 8px !important;
+        }
+        [class*="st-key-pg-ind-"] button:disabled {
+            background: #ECFDF5 !important;
+            border: 1px solid #A7F3D0 !important;
+            color: #065F46 !important;
+            opacity: 1 !important;
+            font-weight: 700 !important;
+            cursor: default !important;
+        }
+        [class*="st-key-pg-ind-"] button:disabled * {
+            color: #065F46 !important;
         }
         [class*="st-key-pg-bar-"] [data-testid="stSelectbox"] [data-baseweb="select"] > div {
             min-height: 36px !important;
