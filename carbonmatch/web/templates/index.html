@@ -298,8 +298,21 @@
           </div>
         </div>
 
+        <div id="epd-loading-card" class="card epd-loading-card hidden">
+          <div class="epd-loading-header">
+            <div class="live-job-title-wrap">
+              <span class="live-dot"></span>
+              <span class="live-job-kicker">Loading live EPD sources</span>
+            </div>
+            <span id="epd-loading-pct" class="pill pill-success">0%</span>
+          </div>
+          <div id="epd-loading-text" class="live-progress-text">Connecting to live EPD sources...</div>
+          <div class="progress-track">
+            <div id="epd-loading-fill" class="progress-fill" style="width: 0%"></div>
+          </div>
+        </div>
+
         <div class="filter-bar">
-          <select id="epd-corpus-select" class="input-field flex-2"></select>
           <input type="text" id="epd-search" class="input-field flex-2" placeholder="Search EPD ID, product name, or source..." />
           <select id="epd-mat-filter" class="input-field"><option value="All">All materials</option></select>
           <select id="epd-country-filter" class="input-field"><option value="All">All countries</option></select>

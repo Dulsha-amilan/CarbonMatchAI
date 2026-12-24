@@ -14,6 +14,7 @@ from typing import Any
 
 from carbonmatch.agents.loop import reset_stream_listener, set_stream_listener
 from carbonmatch.config import cfg
+from carbonmatch.epd.loader import LiveEPDFetchError, fetch_live_epd_corpus
 from carbonmatch.epd.schema import EPDRecord
 from carbonmatch.orchestrate import (
     AssessmentSummary,
@@ -285,6 +286,23 @@ def start_assessment_job(
                 root = Path(directory)
                 ifc_path = root / ifc_name
                 ifc_path.write_bytes(ifc_bytes)
+                progress_callback(
+                    WorkflowProgress(
+                        phase="started",
+                        stage="EPD_LOAD",
+                        target="assessment-wide",
+                        detail="Fetching live ÖKOBAUDAT and EPD Australasia sources",
+                    )
+                )
+                live_epds = fetch_live_epd_corpus()
+                progress_callback(
+                    WorkflowProgress(
+                        phase="completed",
+                        stage="EPD_LOAD",
+                        target="assessment-wide",
+                        detail=f"Loaded {len(live_epds)} live EPD records",
+                    )
+                )
                 summary = run_assessment(
                     ifc_path,
                     epd_path=None,
@@ -294,8 +312,9 @@ def start_assessment_job(
                     human_review_callback=human_review_callback,
                     defer_gwp_until_resolved=True,
                     reviewed_targets=approved_proxy_targets,
+                    epd_records=live_epds,
                 )
-        except (OSError, RuntimeError, ValueError, sqlite3.Error) as exc:
+        except (OSError, RuntimeError, ValueError, sqlite3.Error, LiveEPDFetchError) as exc:
             thread_store.finish_run(
                 workspace_id,
                 run_id,

@@ -211,6 +211,7 @@ def run_assessment(
     ) = None,
     defer_gwp_until_resolved: bool = False,
     reviewed_targets: set[str] | None = None,
+    epd_records: list[EPDRecord] | None = None,
 ) -> AssessmentSummary:
     """Assess an IFC model; optional callbacks report progress and request review."""
     def report_progress(
@@ -251,18 +252,29 @@ def run_assessment(
         "assessment-wide",
         f"{import_report.total_elements} elements, {import_report.total_portions} material portions",
     )
-    corpus_path = resolve_epd_corpus_path(epd_path)
-    report_progress(
-        "started",
-        "EPD_LOAD",
-        "assessment-wide",
-        f"Loading {corpus_path}",
-    )
-    epd_corpus = load_epd_corpus(corpus_path)
+    if epd_records is not None:
+        corpus_label = "Live ÖKOBAUDAT + EPD Australasia"
+        report_progress(
+            "started",
+            "EPD_LOAD",
+            "assessment-wide",
+            f"Loading {corpus_label}",
+        )
+        epd_corpus = list(epd_records)
+    else:
+        corpus_path = resolve_epd_corpus_path(epd_path)
+        report_progress(
+            "started",
+            "EPD_LOAD",
+            "assessment-wide",
+            f"Loading {corpus_path}",
+        )
+        epd_corpus = load_epd_corpus(corpus_path)
+        corpus_label = str(corpus_path)
     if db_path is not None:
         SQLiteWorkspaceStore(db_path).save_epd_corpus(
             None,
-            source_name=str(corpus_path),
+            source_name=corpus_label,
             records=[
                 record.model_dump(mode="json")
                 for record in epd_corpus

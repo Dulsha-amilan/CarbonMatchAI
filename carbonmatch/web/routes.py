@@ -5,9 +5,7 @@ from __future__ import annotations
 import csv
 import hashlib
 import io
-import json
-import subprocess
-import sys
+import threading
 import uuid
 from pathlib import Path
 from typing import Any
@@ -15,7 +13,7 @@ from typing import Any
 from flask import Blueprint, Response, jsonify, render_template, request
 
 from carbonmatch.config import cfg
-from carbonmatch.epd.loader import load_epd_corpus, resolve_epd_corpus_path
+from carbonmatch.epd.loader import LiveEPDFetchError, fetch_live_epd_corpus
 from carbonmatch.orchestrate import AssessmentSummary, ManualFactorInput
 from carbonmatch.persistence import SQLiteWorkspaceStore
 from carbonmatch.web.jobs import (
@@ -26,8 +24,20 @@ from carbonmatch.web.jobs import (
     start_assessment_job,
 )
 
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
 web_bp = Blueprint("web", __name__)
+EPD_LOADING_STATUS_LOCK = threading.Lock()
+EPD_LOADING_STATUS: dict[str, object] = {
+    "active": False,
+    "pct": 0,
+    "text": "",
+}
+
+
+def _set_epd_loading_status(active: bool, pct: int, text: str) -> None:
+    with EPD_LOADING_STATUS_LOCK:
+        EPD_LOADING_STATUS.update(
+            {"active": active, "pct": pct, "text": text}
+        )
 
 
 def _get_store() -> SQLiteWorkspaceStore:
@@ -344,30 +354,31 @@ def export_csv(workspace_id: str) -> Response | tuple[Response, int]:
 @web_bp.get("/api/epds")
 def list_epds() -> Response:
     store = _get_store()
-    corpora = store.list_epd_corpora()
-    if not corpora:
-        corpus_path = resolve_epd_corpus_path()
-        try:
-            records = [
-                record.model_dump(mode="json")
-                for record in load_epd_corpus(corpus_path)
-            ]
-            if records:
-                ws_list = store.list_workspaces()
-                ws_id = ws_list[0]["workspace_id"] if ws_list else uuid.uuid4().hex
-                if not ws_list:
-                    store.create_workspace(ws_id)
-                store.save_epd_corpus(
-                    ws_id, source_name=str(corpus_path), records=records
-                )
-                corpora = store.list_epd_corpora()
-        except (OSError, ValueError, json.JSONDecodeError):
-            pass
+    _set_epd_loading_status(True, 5, "Connecting to live EPD sources...")
+    try:
+        epds = fetch_live_epd_corpus(
+            progress_callback=lambda pct, text: _set_epd_loading_status(
+                True,
+                pct,
+                text,
+            )
+        )
+    except LiveEPDFetchError as exc:
+        _set_epd_loading_status(False, 100, f"EPD loading failed: {exc}")
+        return jsonify({"error": str(exc)}), 502
 
-    selected_hash = request.args.get("corpus_hash") or (
-        corpora[0]["corpus_hash"] if corpora else ""
+    records = [epd.model_dump(mode="json") for epd in epds]
+    ws_list = store.list_workspaces()
+    ws_id = ws_list[0]["workspace_id"] if ws_list else uuid.uuid4().hex
+    if not ws_list:
+        store.create_workspace(ws_id)
+    selected_hash = store.save_epd_corpus(
+        ws_id,
+        source_name="Live ÖKOBAUDAT + EPD Australasia",
+        records=records,
     )
-    records = store.list_epd_records(selected_hash) if selected_hash else []
+    corpora = store.list_epd_corpora()
+    _set_epd_loading_status(True, 100, "Live EPD loading complete")
     return jsonify(
         {
             "corpora": corpora,
@@ -387,26 +398,41 @@ def refresh_epds() -> Response | tuple[Response, int]:
         ws_id = ws_list[0]["workspace_id"] if ws_list else uuid.uuid4().hex
         if not ws_list:
             store.create_workspace(ws_id)
+    _set_epd_loading_status(True, 5, "Connecting to live EPD sources...")
     try:
-        subprocess.run(
-            [sys.executable, str(PROJECT_ROOT / "scripts" / "refresh_epds.py")],
-            cwd=PROJECT_ROOT,
-            capture_output=True,
-            text=True,
-            timeout=900,
-            check=True,
+        epds = fetch_live_epd_corpus(
+            progress_callback=lambda pct, text: _set_epd_loading_status(
+                True,
+                pct,
+                text,
+            )
         )
-        corpus_path = resolve_epd_corpus_path()
-        records = [
-            record.model_dump(mode="json")
-            for record in load_epd_corpus(corpus_path)
-        ]
-        store.save_epd_corpus(ws_id, source_name=str(corpus_path), records=records)
-        return jsonify({"count": len(records), "source": str(corpus_path)})
-    except subprocess.CalledProcessError as exc:
-        return jsonify({"error": exc.stderr or str(exc)}), 500
-    except (OSError, ValueError, json.JSONDecodeError) as exc:
-        return jsonify({"error": str(exc)}), 500
+        records = [epd.model_dump(mode="json") for epd in epds]
+        selected_hash = store.save_epd_corpus(
+            ws_id,
+            source_name="Live ÖKOBAUDAT + EPD Australasia",
+            records=records,
+        )
+        _set_epd_loading_status(True, 100, "Live EPD loading complete")
+        return jsonify(
+            {
+                "count": len(records),
+                "source": "Live ÖKOBAUDAT + EPD Australasia",
+                "corpora": store.list_epd_corpora(),
+                "selected_hash": selected_hash,
+                "records": records,
+            }
+        )
+    except LiveEPDFetchError as exc:
+        _set_epd_loading_status(False, 100, f"EPD loading failed: {exc}")
+        return jsonify({"error": str(exc)}), 502
+
+
+@web_bp.get("/api/epds/loading")
+def get_epd_loading_status() -> Response:
+    with EPD_LOADING_STATUS_LOCK:
+        status = dict(EPD_LOADING_STATUS)
+    return jsonify(status)
 
 
 @web_bp.get("/api/workspaces/<workspace_id>/runs")

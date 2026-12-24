@@ -8,6 +8,9 @@ import sys
 from pathlib import Path
 from types import SimpleNamespace
 
+import pytest
+
+import carbonmatch.epd.loader as live_epd
 from carbonmatch.config import cfg
 from carbonmatch.epd.loader import load_epd_corpus
 from carbonmatch.epd.normalize import (
@@ -17,6 +20,7 @@ from carbonmatch.epd.normalize import (
     normalize_valid_until,
     tier_from_subtype,
 )
+from carbonmatch.epd.schema import EPDRecord
 from carbonmatch.rules.modules import check_modules
 from carbonmatch.rules.pcr import check_pcr
 from carbonmatch.rules.validity import check_validity
@@ -237,6 +241,64 @@ def test_default_loader_prefers_built_index_when_present(tmp_path: Path, monkeyp
     loaded = load_epd_corpus()
 
     assert [epd.epd_id for epd in loaded] == ["EPD-LIVE-1"]
+
+
+def test_live_epd_corpus_combines_australia_and_oekobaudat(monkeypatch) -> None:
+    australian_record = EPDRecord(
+        epd_id="EPD-AU-1",
+        name="Australian steel",
+        material_class="steel",
+        tier_type="product_specific",
+        pcr="EN 15804+A2",
+        declared_unit="kg",
+        modules=["A1", "A2", "A3"],
+        gwp_total=2.5,
+        valid_until="2029-12-31",
+        country="AU",
+        source="EPD Australasia",
+    )
+    monkeypatch.setattr(
+        live_epd,
+        "_fetch_live_oekobaudat",
+        lambda source, name, limit, progress_callback=None: (
+            [],
+            "ÖKOBAUDAT unavailable",
+        ),
+    )
+    monkeypatch.setattr(
+        live_epd,
+        "_fetch_live_australasia",
+        lambda source, limit, progress_callback=None: (
+            [australian_record],
+            None,
+        ),
+    )
+
+    records = live_epd.fetch_live_epd_corpus()
+
+    assert [record.epd_id for record in records] == ["EPD-AU-1"]
+
+
+def test_live_epd_corpus_errors_when_both_sources_return_nothing(monkeypatch) -> None:
+    monkeypatch.setattr(
+        live_epd,
+        "_fetch_live_oekobaudat",
+        lambda source, name, limit, progress_callback=None: (
+            [],
+            "ÖKOBAUDAT unavailable",
+        ),
+    )
+    monkeypatch.setattr(
+        live_epd,
+        "_fetch_live_australasia",
+        lambda source, limit, progress_callback=None: (
+            [],
+            "EPD Australasia unavailable",
+        ),
+    )
+
+    with pytest.raises(live_epd.LiveEPDFetchError):
+        live_epd.fetch_live_epd_corpus()
 
 
 def test_refresh_builds_one_corpus_from_selected_live_sources(tmp_path: Path, monkeypatch) -> None:
